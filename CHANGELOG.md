@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.3.0] - 2026-11-24
 
 ### Added
+- **TTS Voice Customization & Voice Visualizer Themes**:
+  - Added `VoiceConfig` & 5 `VoiceVisualizerTheme` presets (*Indigo Pulse*, *Neon Cyan*, *Sunset Amber*, *Cyberpunk Green*, *OLED Mono*) persisted locally to `voice_config.json`.
+  - Added **VOICE & VISUALIZER** controls in Settings: Speech Rate slider (`0.25x–1.0x`), Voice Pitch slider (`0.5x–1.5x`), offline system voice selector, live **"Preview Voice"** audio sample, and visualizer theme swatches.
+  - Wired `voiceConfig.applyToTts()` across both `VoiceAssistantScreen` and `ChatScreen`, plus a 1-tap palette button in the Voice Assistant AppBar to cycle themes live.
+
 - **Custom AI Personas & Auto Smart Routing**:
   - Added `AiPersona` & `<1ms` offline `PersonaRouter` (`lib/features/chat/models/ai_persona.dart`) supporting **Auto (Smart Router)**, **Arivu Default**, **Code Mentor** (`temp: 0.2`), **Executive Assistant** (`temp: 0.3`), **Socratic Tutor** (`temp: 0.4`), **Creative Writer** (`temp: 0.75`), and user-defined **Custom Persona** (always preserving non-overridable core safety rules).
   - Persisted active persona and custom system instructions locally in `persona_config.json` via `LocalAiService`.

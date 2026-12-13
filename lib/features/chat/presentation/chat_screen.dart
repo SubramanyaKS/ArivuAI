@@ -51,9 +51,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   String? _historyError;
   bool isListen = false;
   bool isSpeak = false;
-  final double _volume = 1.0;
-  final double _pitch = 1.0;
-  final double _rate = 0.5;
 
   @override
   void initState() {
@@ -1108,10 +1105,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     setState(() => isSpeak = true);
     try {
-      await _flutterTts.setVolume(_volume);
-      await _flutterTts.setPitch(_pitch);
-      await _flutterTts.setSpeechRate(_rate);
-      await _flutterTts.setLanguage('en-US');
+      await widget.aiService.voiceConfig.applyToTts(_flutterTts);
       await _flutterTts.speak(content);
     } catch (error, stackTrace) {
       log('Text-to-speech playback error: $error', stackTrace: stackTrace);
