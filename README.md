@@ -27,7 +27,7 @@ The app boots with an on-device language model (supporting SmolLM2-360M, SmolLM2
 ## Features
 
 - **Local-first AI Chat & Conversational Ergonomics**: Real-time streaming token generation with intelligent auto-scroll, interactive **Stop Generation** button, **Regenerate Response**, **Edit Prompt** (with automatic downstream history truncation), **Pin & Rename Chat Sessions**, dynamic context-window budgeting, and B-tree indexed SQLite persistence (schema v5).
-- **Voice Assistant & Hands-Free Mode**: Conversational voice pipeline (STT ➔ on-device LLM ➔ low-latency streaming TTS) with an animated glowing orb, rotating ambient rings, live audio waveform equalizer, and auto-continuous hands-free loop with silence detection and tap-to-interrupt.
+- **Voice Assistant, TTS Customization & Visualizer Themes**: Conversational voice pipeline (STT ➔ on-device LLM ➔ low-latency streaming TTS) with an animated glowing orb, rotating ambient rings, live audio waveform equalizer, auto-continuous hands-free loop with tap-to-interrupt, customizable **Speech Rate / Pitch / Offline System Voice** (with live Preview Voice), and **5 Visualizer Themes** (*Indigo Pulse*, *Neon Cyan*, *Sunset Amber*, *Cyberpunk Green*, *OLED Mono*).
 - **Two-Tier Hybrid Device Action Tools & Registry**:
   - 🧩 **Hybrid Tool Pipeline (`ToolRegistry` + `NlpNormalizer` + `ToolCallParser`)**: Tier 1 pre-processes colloquial speech and word numbers (*"half past six"*, *"quarter to eight"*, *"ten minutes"*) for `<1ms` deterministic execution; Tier 2 falls back seamlessly to structured `<tool_call>` local LLM extraction with auto-repairing JSON parsing for complex phrasing.
   - ⏰ **Native Android Clock Alarms & Timers**: Set, stop, or dismiss system alarms and countdown timers in the phone's native Clock app via Android intents (*"Set an alarm for 7:30 AM"*, *"Wake me up at quarter to eight"*, *"Stop the alarm"*, *"Set a timer for 15 minutes"*).
@@ -133,6 +133,7 @@ Arivu AI is actively evolving towards a full-featured offline assistant:
 - [x] **Dedicated Document Intelligence Workspace**: Persistent SQLite Knowledge Shelf, 2-tab Ask/Viewer workspace, one-tap Summary/Takeaways/Q&A/Action Items, tappable source citation previews, and **Multi-Document Cross-Referencing**.
 - [x] **In-App "Benchmark My Phone" & Pin/Rename Chats**: Real-time on-device speed diagnostics with Markdown report export, plus pinned-first chat organization and custom conversation renaming.
 - [x] **Custom AI Personas & Smart Auto-Routing**: Manual role selector, persisted Custom Persona instructions, and `<1ms` Auto-Router with specialist delegation badges.
+- [x] **TTS Voice Customization & Visualizer Themes**: Speech rate & pitch sliders, offline system voice selector with live preview, and 5 orb/equalizer color themes.
 - [x] **Production Stability & Release Hardening**: Native inference concurrency lock, dynamic context window sizing, background Isolate PDF parsing, HTTP Range resumable downloads, OS memory pressure guardrails, and R8-shrunk Android release builds.
 
 ## Model behavior & Storage

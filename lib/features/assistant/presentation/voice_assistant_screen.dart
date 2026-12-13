@@ -1,3 +1,4 @@
+import 'package:arivu_ai/features/assistant/models/voice_config.dart';
 import 'package:arivu_ai/features/assistant/presentation/voice_utils.dart';
 import 'package:arivu_ai/tools/tool_registry.dart';
 import 'package:arivu_ai/tools/safety_tool.dart';
@@ -74,10 +75,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
   }
 
   Future<void> _initTts() async {
-    await _flutterTts.setLanguage('en-US');
-    await _flutterTts.setSpeechRate(0.5);
-    await _flutterTts.setPitch(1.0);
-    await _flutterTts.setVolume(1.0);
+    await widget.aiService.voiceConfig.applyToTts(_flutterTts);
 
     // Sequential audio queue: awaitSpeakCompletion blocks await _flutterTts.speak()
     // until the current utterance completes native playback.
@@ -492,11 +490,37 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
     super.dispose();
   }
 
+  Future<void> _cycleVisualizerTheme() async {
+    final current = widget.aiService.voiceConfig.visualizerTheme;
+    final themes = VoiceVisualizerTheme.values;
+    final next = themes[(themes.indexOf(current) + 1) % themes.length];
+    await widget.aiService.updateVoiceConfig(
+      widget.aiService.voiceConfig.copyWith(visualizerTheme: next),
+    );
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Visualizer theme: ${next.label}'),
+        duration: const Duration(seconds: 1),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final gradientColors = VoiceUtils.getGradients(_state, isDark);
-    final primaryColor = VoiceUtils.getPrimaryColor(_state);
+    final visualizerTheme = widget.aiService.voiceConfig.visualizerTheme;
+    final gradientColors = VoiceUtils.getGradients(
+      _state,
+      isDark,
+      theme: visualizerTheme,
+    );
+    final primaryColor = VoiceUtils.getPrimaryColor(
+      _state,
+      theme: visualizerTheme,
+    );
     final isPulsing =
         _state == AssistantState.listening || _state == AssistantState.speaking;
 
@@ -604,17 +628,30 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
                 },
               ),
             IconButton(
+              tooltip: 'Visualizer Theme (${visualizerTheme.label})',
+              icon: Icon(
+                Icons.palette_outlined,
+                color: visualizerTheme == VoiceVisualizerTheme.indigoPulse
+                    ? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))
+                    : visualizerTheme.swatch,
+                size: 21,
+              ),
+              onPressed: _cycleVisualizerTheme,
+            ),
+            IconButton(
               tooltip: 'Settings',
               icon: Icon(
                 Icons.settings_outlined,
                 color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
               ),
-              onPressed: () {
-                Navigator.of(context).push(
+              onPressed: () async {
+                await Navigator.of(context).push(
                   MaterialPageRoute(
                     builder: (_) => SettingsScreen(aiService: widget.aiService),
                   ),
                 );
+                await widget.aiService.voiceConfig.applyToTts(_flutterTts);
+                if (mounted) setState(() {});
               },
             ),
             const SizedBox(width: 8),

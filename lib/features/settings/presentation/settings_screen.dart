@@ -2,6 +2,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:arivu_ai/features/assistant/models/voice_config.dart';
 import 'package:arivu_ai/features/chat/service/chat_database.dart';
 import 'package:arivu_ai/features/chat/service/local_ai_service.dart';
 import 'package:arivu_ai/features/model/models/inference_config.dart';
@@ -20,16 +22,68 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   late final LocalAiService _aiService;
+  final FlutterTts _previewTts = FlutterTts();
+  List<Map<String, String>> _availableVoices = [];
+  bool _isPreviewingVoice = false;
 
   @override
   void initState() {
     super.initState();
     _aiService = widget.aiService ?? LocalAiService.instance;
     _aiService.addListener(_onServiceChanged);
+    _loadVoices();
+  }
+
+  Future<void> _loadVoices() async {
+    try {
+      final raw = await _previewTts.getVoices;
+      if (raw is List) {
+        final parsed = <Map<String, String>>[];
+        for (final item in raw) {
+          if (item is Map) {
+            final name = item['name']?.toString() ?? '';
+            final locale = item['locale']?.toString() ?? '';
+            if (name.isNotEmpty &&
+                locale.toLowerCase().startsWith('en') &&
+                !name.toLowerCase().contains('network')) {
+              parsed.add({'name': name, 'locale': locale});
+            }
+          }
+        }
+        if (mounted && parsed.isNotEmpty) {
+          setState(() {
+            _availableVoices = parsed.take(15).toList();
+          });
+        }
+      }
+    } catch (_) {
+      // Safe fallback on platforms/tests without native TTS engine
+    }
+  }
+
+  Future<void> _previewVoice() async {
+    if (_isPreviewingVoice) {
+      await _previewTts.stop();
+      if (mounted) setState(() => _isPreviewingVoice = false);
+      return;
+    }
+    setState(() => _isPreviewingVoice = true);
+    try {
+      await _aiService.voiceConfig.applyToTts(_previewTts);
+      _previewTts.setCompletionHandler(() {
+        if (mounted) setState(() => _isPreviewingVoice = false);
+      });
+      await _previewTts.speak(
+        'Hello! I am Arivu AI, your private offline voice assistant.',
+      );
+    } catch (_) {
+      if (mounted) setState(() => _isPreviewingVoice = false);
+    }
   }
 
   @override
   void dispose() {
+    _previewTts.stop();
     _aiService.removeListener(_onServiceChanged);
     super.dispose();
   }
@@ -736,6 +790,325 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
             ),
+          ),
+
+          const SizedBox(height: 32),
+
+          // VOICE & AUDIO SETTINGS SECTION
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'VOICE & VISUALIZER',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.2,
+                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () async {
+                  await _aiService.updateVoiceConfig(VoiceConfig.defaults);
+                  if (mounted) setState(() {});
+                },
+                icon: const Icon(Icons.restore_rounded, size: 16),
+                label: const Text('Reset Voice', style: TextStyle(fontSize: 12)),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  foregroundColor: const Color(0xFF6366F1),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Builder(
+            builder: (context) {
+              final voiceConfig = _aiService.voiceConfig;
+              return Material(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : const Color(0xFFE2E8F0),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // SPEECH RATE
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Speech Rate',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    '${voiceConfig.speechRate.toStringAsFixed(2)}x',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF6366F1),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Slider(
+                              value: voiceConfig.speechRate,
+                              min: 0.25,
+                              max: 1.0,
+                              divisions: 15,
+                              activeColor: const Color(0xFF6366F1),
+                              onChanged: (val) async {
+                                await _aiService.updateVoiceConfig(
+                                  voiceConfig.copyWith(speechRate: val),
+                                );
+                                if (mounted) setState(() {});
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(
+                        height: 1,
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                      // VOICE PITCH
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Voice Pitch',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    '${voiceConfig.pitch.toStringAsFixed(2)}x',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF10B981),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Slider(
+                              value: voiceConfig.pitch,
+                              min: 0.5,
+                              max: 1.5,
+                              divisions: 10,
+                              activeColor: const Color(0xFF10B981),
+                              onChanged: (val) async {
+                                await _aiService.updateVoiceConfig(
+                                  voiceConfig.copyWith(pitch: val),
+                                );
+                                if (mounted) setState(() {});
+                              },
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                if (_availableVoices.isNotEmpty)
+                                  Expanded(
+                                    child: DropdownButtonHideUnderline(
+                                      child: DropdownButton<String>(
+                                        isExpanded: true,
+                                        value: _availableVoices.any(
+                                          (v) => v['name'] == voiceConfig.voiceName,
+                                        )
+                                            ? voiceConfig.voiceName
+                                            : null,
+                                        hint: const Text(
+                                          'System Default Voice',
+                                          style: TextStyle(fontSize: 13),
+                                        ),
+                                        items: [
+                                          const DropdownMenuItem<String>(
+                                            value: '',
+                                            child: Text(
+                                              'System Default Voice',
+                                              style: TextStyle(fontSize: 13),
+                                            ),
+                                          ),
+                                          ..._availableVoices.map(
+                                            (v) => DropdownMenuItem<String>(
+                                              value: v['name'],
+                                              child: Text(
+                                                '${v['name']} (${v['locale']})',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontSize: 13),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        onChanged: (selectedName) async {
+                                          if (selectedName == null ||
+                                              selectedName.isEmpty) {
+                                            await _aiService.updateVoiceConfig(
+                                              voiceConfig.copyWith(clearVoice: true),
+                                            );
+                                          } else {
+                                            final match = _availableVoices
+                                                .firstWhere((v) =>
+                                                    v['name'] == selectedName);
+                                            await _aiService.updateVoiceConfig(
+                                              voiceConfig.copyWith(
+                                                voiceName: match['name'],
+                                                voiceLocale: match['locale'],
+                                              ),
+                                            );
+                                          }
+                                          if (mounted) setState(() {});
+                                        },
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Text(
+                                    'Offline System Voice',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B),
+                                    ),
+                                  ),
+                                const SizedBox(width: 10),
+                                OutlinedButton.icon(
+                                  onPressed: _previewVoice,
+                                  icon: Icon(
+                                    _isPreviewingVoice
+                                        ? Icons.stop_rounded
+                                        : Icons.volume_up_rounded,
+                                    size: 16,
+                                  ),
+                                  label: Text(
+                                    _isPreviewingVoice ? 'Stop' : 'Preview Voice',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(
+                        height: 1,
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                      // VOICE VISUALIZER THEME
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Voice Visualizer Theme',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Color palette for the animated orb and live waveform in Arivu Voice.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: VoiceVisualizerTheme.values.map((theme) {
+                                final isSelected =
+                                    voiceConfig.visualizerTheme == theme;
+                                return ChoiceChip(
+                                  avatar: CircleAvatar(
+                                    radius: 7,
+                                    backgroundColor: theme.swatch,
+                                  ),
+                                  label: Text(theme.label),
+                                  selected: isSelected,
+                                  selectedColor:
+                                      theme.swatch.withValues(alpha: 0.25),
+                                  labelStyle: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
+                                  ),
+                                  onSelected: (_) async {
+                                    await _aiService.updateVoiceConfig(
+                                      voiceConfig.copyWith(
+                                        visualizerTheme: theme,
+                                      ),
+                                    );
+                                    if (mounted) setState(() {});
+                                  },
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
 
           const SizedBox(height: 32),

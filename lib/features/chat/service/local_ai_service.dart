@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:llamadart/llamadart.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:arivu_ai/features/assistant/models/voice_config.dart';
 import 'package:arivu_ai/features/chat/models/ai_persona.dart';
 import 'package:arivu_ai/features/chat/models/chat_message.dart';
 import 'package:arivu_ai/features/chat/models/performance_metrics.dart';
@@ -40,6 +41,11 @@ class LocalAiService extends ChangeNotifier {
 
   /// User-authored custom persona instructions persisted on disk.
   String get customPersonaPrompt => _customPersonaPrompt;
+
+  VoiceConfig _voiceConfig = const VoiceConfig();
+
+  /// User-configurable TTS voice, speech rate, pitch, and visualizer theme.
+  VoiceConfig get voiceConfig => _voiceConfig;
 
   PerformanceMetrics? _performanceMetrics;
   PerformanceMetrics? get performanceMetrics => _performanceMetrics;
@@ -294,6 +300,40 @@ class LocalAiService extends ChangeNotifier {
     }
   }
 
+  /// Updates and persists TTS voice & visualizer preferences to disk.
+  Future<void> updateVoiceConfig(VoiceConfig newConfig) async {
+    _voiceConfig = newConfig;
+    notifyListeners();
+    try {
+      final appDir = await getApplicationSupportDirectory();
+      final file = File('${appDir.path}/voice_config.json');
+      await file.writeAsString(jsonEncode(newConfig.toJson()));
+      debugPrint('[VOICE] Saved voice config: ${newConfig.toJson()}');
+    } catch (e) {
+      debugPrint('[VOICE] Failed to save voice config: $e');
+    }
+  }
+
+  /// Loads saved TTS voice & visualizer preferences from disk.
+  Future<VoiceConfig> loadSavedVoiceConfig() async {
+    try {
+      final appDir = await getApplicationSupportDirectory();
+      final file = File('${appDir.path}/voice_config.json');
+      if (await file.exists()) {
+        final content = await file.readAsString();
+        if (content.trim().isNotEmpty) {
+          final map = jsonDecode(content) as Map<String, dynamic>;
+          _voiceConfig = VoiceConfig.fromJson(map);
+          notifyListeners();
+          return _voiceConfig;
+        }
+      }
+    } catch (e) {
+      debugPrint('[VOICE] Failed to load voice config: $e');
+    }
+    return _voiceConfig;
+  }
+
   /// Updates inference parameters, persists to disk, and re-applies ModelParams if loaded.
   Future<void> updateInferenceConfig(InferenceConfig newConfig) async {
     final oldConfig = _inferenceConfig;
@@ -334,6 +374,7 @@ class LocalAiService extends ChangeNotifier {
   Future<ModelSpec> resolveBootModel() async {
     await loadSavedInferenceConfig();
     await loadSavedPersonaConfig();
+    await loadSavedVoiceConfig();
     // 1. Check if user previously selected and saved an active model
     final savedId = await getSavedActiveModelId();
     if (savedId != null) {

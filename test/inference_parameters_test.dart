@@ -115,9 +115,9 @@ void main() {
       expect(find.text('CPU Generation Threads'), findsOneWidget);
       expect(find.text('4 Threads'), findsOneWidget);
 
-      // Verify Sampling temperature
+      // Verify Sampling temperature (plus Speech Rate & Voice Pitch sliders in Settings)
       expect(find.text('Sampling Temperature'), findsOneWidget);
-      expect(find.byType(Slider), findsOneWidget);
+      expect(find.byType(Slider), findsNWidgets(3));
       expect(find.text('0.30 • Balanced'), findsOneWidget);
 
       // Verify Context Window and Max Tokens
