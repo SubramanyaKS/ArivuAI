@@ -11,6 +11,7 @@ import 'package:arivu_ai/features/assistant/models/voice_config.dart';
 import 'package:arivu_ai/features/chat/models/ai_persona.dart';
 import 'package:arivu_ai/features/chat/models/chat_message.dart';
 import 'package:arivu_ai/features/chat/models/performance_metrics.dart';
+import 'package:arivu_ai/features/chat/service/keep_alive_service.dart';
 import 'package:arivu_ai/features/chat/service/think_filter.dart';
 import 'package:arivu_ai/features/model/models/inference_config.dart';
 import 'package:arivu_ai/features/model/models/model_catalog.dart';
@@ -432,6 +433,10 @@ class LocalAiService extends ChangeNotifier {
     notifyListeners();
 
     final downloadTimer = Stopwatch()..start();
+    await KeepAliveService.instance.start(
+      title: 'Arivu AI — Downloading Model',
+      text: 'Downloading ${modelSpec.name} (${modelSpec.sizeFormatted})...',
+    );
 
     try {
       await _downloadWithResume(
@@ -486,6 +491,7 @@ class LocalAiService extends ChangeNotifier {
         _activeDownloadCancelToken = null;
         notifyListeners();
       }
+      await KeepAliveService.instance.stop();
       downloadTimer.stop();
 
       debugPrint(
@@ -752,6 +758,10 @@ Strict Operating Rules:
     final isThinkingModel = _activeModel.id.toLowerCase().contains('qwen3');
 
     final lock = await _acquireEngineLock();
+    await KeepAliveService.instance.start(
+      title: 'Arivu AI',
+      text: 'Generating offline response...',
+    );
 
     void recordVisibleText(String text) {
       if (text.isEmpty) return;
@@ -801,6 +811,7 @@ Strict Operating Rules:
         yield remaining;
       }
     } finally {
+      await KeepAliveService.instance.stop();
       _releaseEngineLock(lock);
       generationTimer.stop();
 
