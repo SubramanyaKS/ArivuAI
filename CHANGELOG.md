@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.3.0] - 2026-11-24
 
 ### Added
+- **Android Foreground Keep-Alive Service**:
+  - Added pure native Kotlin `InferenceKeepAliveService` (`foregroundServiceType="dataSync"`) and `MainActivity` `MethodChannel` bridge (`com.subramanya.arivu_ai/keep_alive`) with silent, low-priority ongoing notifications.
+  - Added reference-counted Dart `KeepAliveService` wired automatically into `LocalAiService` to protect long GGUF model downloads and LLM generations when switching apps or locking the screen.
+
 - **TTS Voice Customization & Voice Visualizer Themes**:
   - Added `VoiceConfig` & 5 `VoiceVisualizerTheme` presets (*Indigo Pulse*, *Neon Cyan*, *Sunset Amber*, *Cyberpunk Green*, *OLED Mono*) persisted locally to `voice_config.json`.
   - Added **VOICE & VISUALIZER** controls in Settings: Speech Rate slider (`0.25x–1.0x`), Voice Pitch slider (`0.5x–1.5x`), offline system voice selector, live **"Preview Voice"** audio sample, and visualizer theme swatches.

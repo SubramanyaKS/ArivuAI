@@ -73,11 +73,11 @@ With **Version 1.0** established as a rock-solid, 100% air-gapped offline AI ass
   - ✨ **Auto (Smart Router)**: `<1ms` offline intent router that automatically delegates coding, executive, creative, and study prompts to the right specialist persona and shows a `Handled by <Persona>` badge.
   - 💼 **Executive Assistant**, 💻 **Code Mentor**, 🎓 **Socratic Tutor**, ✍️ **Creative Writer**, and 🛠️ **Custom Persona** (persisted locally while enforcing non-overridable safety guardrails).
 
-### 4. Background Keep-Alive & Long Inference Execution
-- **Goal**: Prevent Android OS from killing model generation when the user switches apps or locks their screen.
+### 4. Background Keep-Alive & Long Inference Execution *(Implemented in v1.3)*
+- **Status**: **Completed** (`InferenceKeepAliveService.kt`, `MainActivity.kt` `MethodChannel`, `lib/features/chat/service/keep_alive_service.dart`).
 - **Implementation**:
-  - Bind to a foreground Android service with a low-priority notification (*"Arivu AI is generating response..."*) during active inference.
-  - Release foreground lock immediately upon completion.
+  - Pure native Kotlin foreground service (`FOREGROUND_SERVICE_DATA_SYNC`) with a silent low-priority notification (*"Arivu AI — Generating offline response..."* / *"Downloading Model..."*).
+  - Reference-counted Dart `KeepAliveService` automatically starts during `LocalAiService` downloads & generations and releases cleanly in `finally`.
 
 ### 5. Multimodal Vision Assistant (Local VLM)
 - **Goal**: Enable offline image understanding (reading receipts, describing diagrams, analyzing photos).
@@ -120,17 +120,17 @@ With **Version 1.0** established as a rock-solid, 100% air-gapped offline AI ass
   └── [x] Dedicated Document Intelligence Workspace (SQLite v4 Knowledge Shelf,
           2-Tab Viewer & Q&A, One-Tap Actions, Tappable Source Citations)
 ------------------------------------------------------------------------
-[Phase 10] EXTENDED CAPABILITIES & PERSONAS (v1.3 - v1.5) ◄── IN PROGRESS
-  ├── [x] Multi-Document Cross-Referencing in Knowledge Shelf (v1.3)
-  ├── [x] On-Device "Benchmark My Phone" Diagnostics Screen (v1.3)
-  ├── [x] Pin & Rename Chat Sessions in Drawer (SQLite v5, v1.3)
-  ├── [x] P0/P1 Stability Guardrails & P2 R8 Release Hardening (v1.3)
-  ├── [x] Custom AI Personas & Smart Auto-Router (v1.3)
-  ├── [x] TTS Voice Selector, Pitch & Speech Rate Controls in Settings (v1.3)
-  ├── [x] Voice Visualizer Color Themes (v1.3)
-  └── [ ] Background Keep-Alive Foreground Service
+[Phase 10] EXTENDED CAPABILITIES & PERSONAS (v1.3) ◄── COMPLETED
+  ├── [x] Multi-Document Cross-Referencing in Knowledge Shelf
+  ├── [x] On-Device "Benchmark My Phone" Diagnostics Screen
+  ├── [x] Pin & Rename Chat Sessions in Drawer (SQLite v5)
+  ├── [x] P0/P1 Stability Guardrails & P2 R8 Release Hardening
+  ├── [x] Custom AI Personas & Smart Auto-Router
+  ├── [x] TTS Voice Selector, Pitch & Speech Rate Controls in Settings
+  ├── [x] Voice Visualizer Color Themes
+  └── [x] Android Foreground Keep-Alive Service
 ------------------------------------------------------------------------
-[Phase 11] HARDWARE ACCELERATION & OFFLINE STT (v2.0)
+[Phase 11] HARDWARE ACCELERATION & OFFLINE STT (v2.0) ◄── NEXT FOCUS
   ├── Vulkan / OpenCL GPU Acceleration for 3x Tokens/Sec
   ├── Local Offline Whisper / Vosk STT (Zero Google Play Dependency)
   └── Wake-Word Engine ("Hey Arivu")
@@ -143,10 +143,11 @@ With **Version 1.0** established as a rock-solid, 100% air-gapped offline AI ass
 
 ---
 
-## 6. Priority Recommendations for Next Sprint (Remaining Phase 10)
+## 6. Priority Recommendations for v2.0 (Phase 11 & Beyond)
 
-With Phase 9, Document Intelligence v2, Benchmarking, Pin/Rename Chats, Custom AI Personas + Smart Auto-Routing, and Production Release Hardening completed in v1.3, the highest-impact remaining Phase 10 items are:
+With **Phases 1–10 100% completed in v1.3.0**, the highest-impact roadmap items for **Arivu AI v2.0** are:
 
-1. **TTS Voice, Pitch & Speech Rate Settings**: Expose offline system voices and speed/pitch sliders with live preview audio.
-2. **Voice Visualizer Themes**: Add customizable color themes for the animated orb and equalizer bars.
-3. **Background Keep-Alive Foreground Service**: Protect long document summaries and chat generations when switching apps or locking the screen.
+1. **100% Offline Speech-to-Text (`whisper.cpp` / Vosk)**: Remove Google Speech Services dependency for true air-gapped voice dictation on all Android ROMs.
+2. **Vulkan / OpenCL GPU Acceleration**: Achieve 20–40+ tokens/sec on mobile GPUs.
+3. **Hybrid Semantic Vector RAG + Scanned PDF OCR**: Combine BM25 with tiny local embeddings (`bge-micro` / `all-MiniLM`) and OCR for scanned documents.
+4. **On-Device Multimodal Vision (`SmolVLM` / `Moondream2` GGUF)**: Offline camera & photo understanding for receipts, notes, and diagrams.

@@ -24,21 +24,27 @@ Welcome to the Arivu AI developer documentation. Arivu AI is an offline-first mo
    - Feature Highlights
    - Build & Run Instructions
 
-3. **[Future Project Roadmap](FUTURE_ROADMAP.md)**
-   - Completed Milestones (Voice Assistant, Tool Registry, Multi-Model Manager, Local RAG)
-   - Upcoming Engineering Phases (Hardware Acceleration, Search & Export)
+3. **[Next-Phase & v2.0 Roadmap](NEXT_PHASE_ROADMAP.md)**
+   - Completed v1.0–v1.3 Milestones (Voice Assistant, Hybrid Tools, Document Intelligence v2, AI Personas, Benchmarking, Keep-Alive)
+   - Upcoming v2.0 Engineering Phases (Vulkan GPU, Offline Whisper STT, Vector RAG, Local Vision)
 
-4. **[Contribution Guidelines](../CONTRIBUTING.md)**
+4. **[On-Device Model Benchmarks](BENCHMARKS.md)**
+   - Model catalog specs, quantization comparisons, and benchmarking methodology
+
+5. **[Interactive Architecture Diagram](architecture_flow.mmd)**
+   - Verified Mermaid flow diagram with clickable GitHub source links
+
+6. **[Contribution Guidelines](../CONTRIBUTING.md)**
    - Developer environment setup and testing commands
    - Step-by-step guide for adding new offline tools and models
 
-5. **[Changelog & Version History](../CHANGELOG.md)**
+7. **[Changelog & Version History](../CHANGELOG.md)**
    - Comprehensive release history and milestone changelog
 
-6. **[Security Policy & Zero-Cloud Threat Model](../SECURITY.md)**
+8. **[Security Policy & Zero-Cloud Threat Model](../SECURITY.md)**
    - Local air-gapped security model and vulnerability reporting procedure
 
-7. **[App Screenshots & UI Showcase](screenshots/)**
+9. **[App Screenshots & UI Showcase](screenshots/)**
    - High-resolution mockups for Android and iOS
 
 ---
@@ -68,79 +74,96 @@ assets/
     └── model_catalog.json              # Decoupled single source of truth for model specifications
 
 docs/
-├── architecture.md                     # Technical architecture & sequence diagrams
-├── FUTURE_ROADMAP.md                   # Roadmap & completed milestones
+├── architecture.md                     # Technical architecture, ERD & sequence diagrams
+├── architecture_flow.mmd               # Interactive Mermaid architecture flow diagram
+├── BENCHMARKS.md                       # Model benchmark specs & measurement methodology
+├── NEXT_PHASE_ROADMAP.md               # v1.3 completed milestones & v2.0+ roadmap
 ├── README.md                           # Documentation index & developer guide
 └── screenshots/                        # App mockup collages & UI previews
-    ├── arivu_screenshot_android.png
-    └── arivu_screenshot_iphone.png
+
+android/app/
+├── proguard-rules.pro                  # R8 / ProGuard keep rules for release builds
+└── src/main/kotlin/com/subramanya/arivu_ai/
+    ├── MainActivity.kt                 # Keep-Alive MethodChannel bridge
+    └── InferenceKeepAliveService.kt    # Foreground keep-alive service (dataSync)
 
 lib/
 ├── main.dart                           # Flutter bindings, notification & model catalog initialization
-├── app.dart                            # MaterialApp root, route setup & theme definitions
+├── app.dart                            # MaterialApp root, theme & OS memory pressure observer
 │
 ├── provider/
 │   └── theme_provider.dart             # Riverpod ThemeNotifier (System / Light / Dark)
 │
 ├── llm/
-│   └── tool_definitions.dart           # Offline function schemas for reminder & torch
+│   └── tool_definitions.dart           # Dynamic LLM tool schema aggregator
 │
 ├── tools/
-│   ├── pocket_tool.dart                # Abstract PocketTool contract (name, definition, tryExecute)
-│   ├── tool_registry.dart              # Central tool dispatcher & schema aggregation hub
+│   ├── pocket_tool.dart                # Abstract PocketTool contract (tryExecute + executeWithArgs)
+│   ├── tool_registry.dart              # Two-Tier Hybrid Dispatcher (Fast-Path + LLM Fallback)
+│   ├── nlp_normalizer.dart             # Colloquial speech & number-word pre-processor
+│   ├── tool_call_parser.dart           # Auto-repairing <tool_call> & JSON parser
+│   ├── safety_tool.dart                # Responsible AI deterministic crisis interceptor
 │   ├── alarm_tool.dart                 # Native Android Clock alarms & timers via Intent Plus
-│   ├── app_launcher_tool.dart          # Launch Camera, YouTube, Maps, WhatsApp, etc.
+│   ├── app_launcher_tool.dart          # Launch Camera, YouTube, Maps, WhatsApp, Spotify, etc.
 │   ├── battery_tool.dart               # Battery level & charging status diagnostics
 │   ├── calculator_tool.dart            # Exact offline arithmetic, percentage & power evaluator
 │   ├── device_settings_tool.dart       # Wi-Fi, Bluetooth, Display, Sound settings shortcuts
-│   ├── remainder_tools.dart            # Local notification & alarm scheduling service
-│   ├── reminder_parser.dart            # Offline natural language regex intent extractor
+│   ├── remainder_tools.dart            # Local notification & reminder scheduling/cancellation
+│   ├── reminder_parser.dart            # Reminder create, list, cancel specific & cancel all
 │   └── torch_tool.dart                 # Device camera flashlight hardware controller
 │
 ├── features/
 │   ├── model/
 │   │   ├── models/
-│   │   │   ├── model_spec.dart         # Model entity (id, size, url, RAM reqs)
+│   │   │   ├── model_spec.dart         # Model entity (id, size, url, sha256, RAM reqs)
 │   │   │   ├── model_catalog.dart      # Curated catalog (SmolLM2, Qwen2.5, Qwen3)
 │   │   │   └── inference_config.dart   # Inference parameters (threads, context, temp, maxTokens)
 │   │   └── presentation/
-│   │       └── model_setup_screen.dart # Download progress & model preparation screen
+│   │       └── model_setup_screen.dart # Resumable download progress & model setup screen
 │   │
 │   ├── home/presentation/
-│   │   ├── home_screen.dart            # Tab scaffold & bottom navigation bar
-│   │   └── welcome_screen.dart         # Initial onboard welcome widget
+│   │   └── home_screen.dart            # 3-tab bottom navigation shell (Chat, Voice, Doc AI)
 │   │
 │   ├── document/
 │   │   ├── models/
-│   │   │   └── attached_document.dart  # Document metadata, chunks & token estimations
+│   │   │   └── attached_document.dart  # AttachedDocument, DocumentChunk & SourcedDocumentChunk
+│   │   ├── presentation/
+│   │   │   ├── document_intelligence_screen.dart # Persistent Knowledge Shelf & Compare mode
+│   │   │   └── document_workspace_screen.dart    # 2-tab Single & Multi-Doc RAG Workspace
 │   │   └── service/
-│   │       └── document_service.dart   # File picking, PDF/TXT/MD parsing & BM25 retrieval
+│   │       └── document_service.dart   # Isolate PDF parsing, SQLite library & Multi-Doc BM25
 │   │
 │   ├── chat/
 │   │   ├── models/
+│   │   │   ├── ai_persona.dart         # AI Personas & <1ms Smart Auto-Router
 │   │   │   ├── chat_message.dart       # Message entity (role, content, timestamp)
 │   │   │   └── performance_metrics.dart# Diagnostics (TTFT, tokens/sec, throughput)
 │   │   ├── presentation/
-│   │   │   └── chat_screen.dart        # Chat UI, document chip, history drawer & dispatcher
+│   │   │   └── chat_screen.dart        # Chat UI, Personas, Pin/Rename, Edit/Regenerate, RAG
 │   │   ├── service/
-│   │   │   ├── chat_database.dart      # SQLite database (conversations, messages, reminders)
+│   │   │   ├── chat_database.dart      # SQLite v5 (chats, pins, messages, reminders, docs)
 │   │   │   ├── chat_export_service.dart# Markdown formatting, .md file generator & share sheet
-│   │   │   ├── chat_utils.dart         # Context pruning & title truncation utilities
-│   │   │   ├── local_ai_service.dart   # LlamaEngine wrapper, streaming & prompt manager
-│   │   │   └── think_filter.dart       # DeepSeek/Qwen <think> tag stream sanitizer
+│   │   │   ├── chat_utils.dart         # Dynamic context window budgeting & title truncation
+│   │   │   ├── keep_alive_service.dart # Reference-counted Android foreground keep-alive bridge
+│   │   │   ├── local_ai_service.dart   # LlamaEngine mutex, HTTP Range download & persistence
+│   │   │   └── think_filter.dart       # Qwen/DeepSeek <think> tag stream sanitizer
 │   │   └── widgets/
 │   │       ├── chat_empty_widget.dart  # Empty state with ready-to-test starter prompts
 │   │       ├── code_block_widget.dart  # Syntax-highlighted code block with copy button
 │   │       ├── markdown_code_builder.dart # Custom Markdown code syntax element builder
 │   │       └── prompt_suggestion.dart  # Interactive suggestion chip component
 │   │
-│   ├── assistant/presentation/
-│   │   ├── voice_assistant_screen.dart # Interactive voice UI with animated orb & wave bars
-│   │   └── voice_utils.dart            # Spoken text sanitization & visual state styling
+│   ├── assistant/
+│   │   ├── models/
+│   │   │   └── voice_config.dart       # TTS rate, pitch, offline voice & visualizer themes
+│   │   └── presentation/
+│   │       ├── voice_assistant_screen.dart # Interactive voice UI with animated orb & wave bars
+│   │       └── voice_utils.dart        # Spoken text sanitization & 5 visualizer themes
 │   │
 │   └── settings/presentation/
-│       ├── settings_screen.dart        # Appearance & model storage settings
-│       └── manage_models_screen.dart   # Model catalog, hot-swap & delete manager
+│       ├── settings_screen.dart        # Theme, Models, Inference, Voice/Visualizer & Privacy
+│       ├── manage_models_screen.dart   # Model catalog, hot-swap & delete manager
+│       └── benchmark_screen.dart       # In-App "Benchmark My Phone" speed diagnostics
 │
 └── utils/
     ├── constant.dart                   # GGUF download URL, filename & storage constants

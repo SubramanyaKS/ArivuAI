@@ -262,23 +262,24 @@ sequenceDiagram
 
 ---
 
-## 5. Local Data Storage & Schema Design
+## 5. Local Data Storage & Schema Design (SQLite v5)
 
-Arivu AI persists all user conversations, messages, and scheduled tasks in a local SQLite database (`chat_history.db`).
+Arivu AI persists all user conversations, messages, scheduled reminders, and Knowledge Shelf documents in a B-tree indexed local SQLite database (`chat_history.db`, schema v5).
 
 ```mermaid
 erDiagram
     CONVERSATIONS ||--o{ MESSAGES : "contains"
     CONVERSATIONS {
         INTEGER id PK "Auto Increment"
-        TEXT title "First prompt summary (max 48 runes)"
+        TEXT title "Conversation title (editable)"
         INTEGER created_at "Timestamp in ms"
-        INTEGER updated_at "Timestamp in ms"
+        INTEGER updated_at "Indexed DESC"
+        INTEGER is_pinned "0 = Normal, 1 = Pinned to top (v5)"
     }
 
     MESSAGES {
         INTEGER id PK "Auto Increment"
-        INTEGER conversation_id FK "References conversations(id)"
+        INTEGER conversation_id FK "Indexed (conversation_id, created_at)"
         TEXT role "user | assistant | system"
         TEXT content "Message text content"
         INTEGER created_at "Timestamp in ms"
@@ -287,9 +288,19 @@ erDiagram
     REMINDERS {
         INTEGER id PK "Millisecond hash identifier"
         TEXT title "Reminder task description"
-        INTEGER scheduled_at "Target alarm timestamp in ms"
+        INTEGER scheduled_at "Indexed (is_completed, scheduled_at)"
         INTEGER created_at "Creation timestamp in ms"
         INTEGER is_completed "0 = Pending, 1 = Completed"
+    }
+
+    DOCUMENTS {
+        TEXT id PK "Document unique identifier (v4)"
+        TEXT name "Filename (PDF, TXT, MD)"
+        TEXT path "Local source path"
+        INTEGER size_bytes "File size in bytes"
+        TEXT full_text "Extracted document text"
+        INTEGER chunk_count "Number of semantic chunks"
+        INTEGER created_at "Indexed DESC"
     }
 ```
 
@@ -310,7 +321,8 @@ erDiagram
 | **Deterministic Calculator** | None (Pure Dart Execution) | Evaluates arithmetic, percentages & powers in <1ms; gracefully handles division by zero and delegates non-math to LLM |
 | **System Settings Shortcuts** | None (Standard Android Intents) | Dispatches `android.settings.*` intents (WIFI, BLUETOOTH, DISPLAY, SOUND, BATTERY) |
 | **Application Launcher** | None (Standard Intent Action / Category) | Dispatches launcher intents for Camera, YouTube, Maps, WhatsApp, Chrome, Gallery, Email, Dialer, Messages, Spotify |
-| **Local Document Ingestion & RAG** | None (In-Memory File Bytes) | Pure Dart parsing via `syncfusion_flutter_pdf`, boundary chunking & BM25 retrieval without network access |
+| **Local Document Ingestion & RAG** | None (In-Memory & SQLite) | Background Dart `Isolate.run()` parsing via `syncfusion_flutter_pdf`, boundary chunking, SQLite v4 Knowledge Shelf & single/multi-doc BM25 retrieval |
+| **Background Keep-Alive** | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | Pure native Kotlin `InferenceKeepAliveService` (`IMPORTANCE_LOW` silent notification) keeping long downloads and LLM generations alive in background |
 
 ---
 

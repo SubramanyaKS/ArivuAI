@@ -38,6 +38,7 @@ subgraph group_model_management["Model Management & Native Runtime"]
   node_model_setup["Model Setup Screen<br/>[model_setup_screen.dart]"]
   node_model_catalog["Model Catalog<br/>[model_catalog.dart]"]
   node_inference_config["Inference Configuration<br/>[inference_config.dart]"]
+  node_keep_alive["Foreground Keep-Alive<br/>[keep_alive_service.dart]"]
   node_llama_engine["llamadart / llama.cpp<br/>(On-Device GGUF Engine)"]
 end
 
@@ -94,6 +95,8 @@ node_device_tools -.->|"persists reminders"| node_chat_database
 %% Native Inference & Model Downloads
 node_local_ai_service -->|"HTTP Range download"| node_hugging_face
 node_local_ai_service -->|"runs GGUF inference"| node_llama_engine
+node_local_ai_service -->|"protects long tasks"| node_keep_alive
+node_keep_alive -->|"starts foreground service"| node_android_system
 node_local_ai_service -.->|"applies params"| node_inference_config
 node_local_ai_service -.->|"persists voice prefs"| node_voice_config
 
@@ -132,6 +135,7 @@ click node_device_tools "https://github.com/subramanyaks/arivuai/blob/main/lib/t
 click node_model_setup "https://github.com/subramanyaks/arivuai/blob/main/lib/features/model/presentation/model_setup_screen.dart"
 click node_model_catalog "https://github.com/subramanyaks/arivuai/blob/main/lib/features/model/models/model_catalog.dart"
 click node_inference_config "https://github.com/subramanyaks/arivuai/blob/main/lib/features/model/models/inference_config.dart"
+click node_keep_alive "https://github.com/subramanyaks/arivuai/blob/main/lib/features/chat/service/keep_alive_service.dart"
 
 classDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
 classDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f
@@ -142,4 +146,4 @@ class node_app_shell,node_home_screen,node_settings_screen,node_benchmark_screen
 class node_chat_screen,node_local_ai_service,node_chat_database,node_chat_export_service,node_persona_routing,node_markdown_rendering toneAmber
 class node_voice_assistant,node_voice_config,node_document_workspace,node_document_intelligence,node_document_service toneMint
 class node_tool_registry,node_nlp_normalizer,node_tool_call_parser,node_device_tools toneRose
-class node_model_setup,node_model_catalog,node_inference_config,node_llama_engine,node_hugging_face,node_android_system toneIndigo
+class node_model_setup,node_model_catalog,node_inference_config,node_keep_alive,node_llama_engine,node_hugging_face,node_android_system toneIndigo
