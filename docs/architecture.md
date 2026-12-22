@@ -262,9 +262,9 @@ sequenceDiagram
 
 ---
 
-## 5. Local Data Storage & Schema Design (SQLite v5)
+## 5. Local Data Storage & Schema Design (SQLite v6)
 
-Arivu AI persists all user conversations, messages, scheduled reminders, and Knowledge Shelf documents in a B-tree indexed local SQLite database (`chat_history.db`, schema v5).
+Arivu AI persists all user conversations, messages, scheduled reminders, Knowledge Shelf documents, and opt-in personal memories in a B-tree indexed local SQLite database (`chat_history.db`, schema v6).
 
 ```mermaid
 erDiagram
@@ -300,6 +300,13 @@ erDiagram
         INTEGER size_bytes "File size in bytes"
         TEXT full_text "Extracted document text"
         INTEGER chunk_count "Number of semantic chunks"
+        INTEGER created_at "Indexed DESC"
+    }
+
+    MEMORIES {
+        INTEGER id PK "Auto Increment (v6)"
+        TEXT fact "Saved personal user fact"
+        TEXT category "Memory category (default: general)"
         INTEGER created_at "Indexed DESC"
     }
 ```

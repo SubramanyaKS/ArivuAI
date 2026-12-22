@@ -110,6 +110,7 @@ lib/
 │   ├── device_settings_tool.dart       # Wi-Fi, Bluetooth, Display, Sound settings shortcuts
 │   ├── remainder_tools.dart            # Local notification & reminder scheduling/cancellation
 │   ├── reminder_parser.dart            # Reminder create, list, cancel specific & cancel all
+│   ├── memory_tool.dart                # Opt-in local personal memory save/list/forget tool
 │   └── torch_tool.dart                 # Device camera flashlight hardware controller
 │
 ├── features/
@@ -161,9 +162,10 @@ lib/
 │   │       └── voice_utils.dart        # Spoken text sanitization & 5 visualizer themes
 │   │
 │   └── settings/presentation/
-│       ├── settings_screen.dart        # Theme, Models, Inference, Voice/Visualizer & Privacy
+│       ├── settings_screen.dart        # Theme, Models, Inference, Voice/Language & Privacy
 │       ├── manage_models_screen.dart   # Model catalog, hot-swap & delete manager
-│       └── benchmark_screen.dart       # In-App "Benchmark My Phone" speed diagnostics
+│       ├── benchmark_screen.dart       # In-App "Benchmark My Phone" speed diagnostics
+│       └── memory_manager_screen.dart  # Opt-in Local Personal Memory Manager (v2.0)
 │
 └── utils/
     ├── constant.dart                   # GGUF download URL, filename & storage constants

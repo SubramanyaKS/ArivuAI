@@ -215,6 +215,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
 
     await _speech.listen(
       listenOptions: stt.SpeechListenOptions(
+        localeId: widget.aiService.voiceConfig.language.code,
         onDevice: true,
         partialResults: true,
         listenMode: stt.ListenMode.confirmation,
@@ -359,9 +360,12 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
     final responseBuffer = StringBuffer();
 
     try {
+      final langInstruction =
+          widget.aiService.voiceConfig.language.systemInstruction;
       await for (final token in widget.aiService.askStream(
         conversation,
-        systemPrompt: LocalAiService.defaultVoiceSystemPrompt,
+        systemPrompt:
+            '${LocalAiService.defaultVoiceSystemPrompt}$langInstruction',
         maxTokens: 120,
       )) {
         if (!mounted || runId != _speechRunId) return;

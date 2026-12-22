@@ -9,6 +9,7 @@ import 'package:arivu_ai/features/chat/service/local_ai_service.dart';
 import 'package:arivu_ai/features/model/models/inference_config.dart';
 import 'package:arivu_ai/features/settings/presentation/benchmark_screen.dart';
 import 'package:arivu_ai/features/settings/presentation/manage_models_screen.dart';
+import 'package:arivu_ai/features/settings/presentation/memory_manager_screen.dart';
 import 'package:arivu_ai/provider/theme_provider.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -385,6 +386,55 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               BenchmarkScreen(aiService: _aiService),
                         ),
                       );
+                    },
+                  ),
+                  Divider(
+                    height: 1,
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                  // Navigation to Personal Memory Manager (v2.0)
+                  ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    leading: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF8B5CF6).withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.psychology_rounded,
+                        color: Color(0xFF8B5CF6),
+                      ),
+                    ),
+                    title: const Text(
+                      'Personal Memory',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      _aiService.memoryEnabled
+                          ? 'Active — View, add, or forget saved local facts'
+                          : 'Paused — Tap to manage saved local facts',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Color(0xFF94A3B8),
+                    ),
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              MemoryManagerScreen(aiService: _aiService),
+                        ),
+                      );
+                      if (mounted) setState(() {});
                     },
                   ),
                 ],
@@ -1094,6 +1144,95 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                     await _aiService.updateVoiceConfig(
                                       voiceConfig.copyWith(
                                         visualizerTheme: theme,
+                                      ),
+                                    );
+                                    if (mounted) setState(() {});
+                                  },
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(
+                        height: 1,
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                      // PREFERRED LANGUAGE (MULTILINGUAL v2.0)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Preferred Language',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF0EA5E9)
+                                        .withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    voiceConfig.language.nativeLabel,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF0EA5E9),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Sets response language, speech recognition locale, and TTS voice locale.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: AppLanguage.values.map((lang) {
+                                final isSelected = voiceConfig.language == lang;
+                                return ChoiceChip(
+                                  label: Text(lang.nativeLabel),
+                                  selected: isSelected,
+                                  selectedColor: const Color(0xFF0EA5E9),
+                                  labelStyle: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : (isDark
+                                            ? Colors.white70
+                                            : const Color(0xFF334155)),
+                                  ),
+                                  onSelected: (_) async {
+                                    await _aiService.updateVoiceConfig(
+                                      voiceConfig.copyWith(
+                                        language: lang,
+                                        clearVoice: true,
                                       ),
                                     );
                                     if (mounted) setState(() {});

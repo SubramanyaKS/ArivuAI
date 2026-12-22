@@ -1,3 +1,4 @@
+import 'package:arivu_ai/tools/memory_tool.dart';
 import 'package:arivu_ai/tools/tool_registry.dart';
 import 'package:arivu_ai/features/chat/service/chat_utils.dart';
 import 'dart:developer';
@@ -771,8 +772,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _delegatedPersonas[assistantMessageIndex] = effectivePersona;
     }
 
-    final effectiveSystemPrompt =
-        ragSystemPrompt ?? effectivePersona.systemPrompt;
+    String memoryBlock = '';
+    if (ragSystemPrompt == null && widget.aiService.memoryEnabled) {
+      try {
+        final savedMemories = await _chatDatabase.getMemories(limit: 10);
+        memoryBlock = MemoryTool.buildMemoryPromptBlock(savedMemories);
+      } catch (_) {}
+    }
+
+    final languageInstruction =
+        widget.aiService.voiceConfig.language.systemInstruction;
+
+    final effectiveSystemPrompt = ragSystemPrompt != null
+        ? '$ragSystemPrompt$languageInstruction'
+        : '${effectivePersona.systemPrompt}$memoryBlock$languageInstruction';
 
     // Dynamically align conversation history budget with active contextSize
     final config = widget.aiService.inferenceConfig;

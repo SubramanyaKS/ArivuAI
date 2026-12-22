@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.0-alpha.1] - 2026-12-21 (Sprint 2.1)
+
+### Added
+- **Opt-In Local Long-Term Personal Memory (SQLite v6)**:
+  - Upgraded SQLite schema to **v6** adding an indexed `memories` table (`idx_memories_created`) in `ChatDatabase`.
+  - Added `MemoryTool` (`lib/tools/memory_tool.dart`) registered in `ToolRegistry` supporting `<1ms` Fast-Path and structured LLM calls to save (*"Remember that I am a Flutter developer"*), list (*"What do you remember about me?"*), forget specific facts, or clear all memories.
+  - Automatically injects up to 10 recent local memories into chat prompts when enabled (`memoryEnabled` persisted in `memory_prefs.json`).
+  - Added `MemoryManagerScreen` (**Settings → Personal Memory**) to toggle memory ON/OFF, add facts manually, delete individual facts, or wipe all memories.
+- **Multilingual Voice & Chat Support (`AppLanguage`)**:
+  - Added `AppLanguage` presets (*English*, *ಕನ್ನಡ Kannada*, *हिन्दी Hindi*, *தமிழ் Tamil*, *తెలుగు Telugu*, *Español Spanish*) inside `VoiceConfig` (`voice_config.json`).
+  - Wired preferred language across `ChatScreen` (response language instruction), `VoiceAssistantScreen` (STT `localeId` + response language), `FlutterTts` locale, and **Settings → VOICE & VISUALIZER → Preferred Language**.
+
+---
+
 ## [1.3.0] - 2026-11-24
 
 ### Added

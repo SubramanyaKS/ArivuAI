@@ -47,13 +47,47 @@ enum VoiceVisualizerTheme {
   }
 }
 
-/// Persisted user preferences for Text-to-Speech (TTS) and Voice Visualizer.
+/// Supported response & voice languages for Arivu AI (v2.0 Multilingual).
+enum AppLanguage {
+  english(code: 'en-US', label: 'English', nativeLabel: 'English'),
+  kannada(code: 'kn-IN', label: 'Kannada', nativeLabel: 'ಕನ್ನಡ'),
+  hindi(code: 'hi-IN', label: 'Hindi', nativeLabel: 'हिन्दी'),
+  tamil(code: 'ta-IN', label: 'Tamil', nativeLabel: 'தமிழ்'),
+  telugu(code: 'te-IN', label: 'Telugu', nativeLabel: 'తెలుగు'),
+  spanish(code: 'es-ES', label: 'Spanish', nativeLabel: 'Español');
+
+  final String code;
+  final String label;
+  final String nativeLabel;
+
+  const AppLanguage({
+    required this.code,
+    required this.label,
+    required this.nativeLabel,
+  });
+
+  /// Returns an optional system prompt instruction for non-English languages.
+  String get systemInstruction {
+    if (this == AppLanguage.english) return '';
+    return '\nLanguage Preference: Respond naturally in $label ($nativeLabel) unless the user explicitly asks for another language.';
+  }
+
+  static AppLanguage fromCode(String? code) {
+    for (final lang in AppLanguage.values) {
+      if (lang.code == code) return lang;
+    }
+    return AppLanguage.english;
+  }
+}
+
+/// Persisted user preferences for Text-to-Speech (TTS), Language, and Voice Visualizer.
 class VoiceConfig {
   final double speechRate;
   final double pitch;
   final String? voiceName;
   final String? voiceLocale;
   final VoiceVisualizerTheme visualizerTheme;
+  final AppLanguage language;
 
   const VoiceConfig({
     this.speechRate = 0.5,
@@ -61,6 +95,7 @@ class VoiceConfig {
     this.voiceName,
     this.voiceLocale,
     this.visualizerTheme = VoiceVisualizerTheme.indigoPulse,
+    this.language = AppLanguage.english,
   });
 
   static const VoiceConfig defaults = VoiceConfig();
@@ -72,6 +107,7 @@ class VoiceConfig {
     String? voiceLocale,
     bool clearVoice = false,
     VoiceVisualizerTheme? visualizerTheme,
+    AppLanguage? language,
   }) {
     return VoiceConfig(
       speechRate: speechRate ?? this.speechRate,
@@ -79,6 +115,7 @@ class VoiceConfig {
       voiceName: clearVoice ? null : (voiceName ?? this.voiceName),
       voiceLocale: clearVoice ? null : (voiceLocale ?? this.voiceLocale),
       visualizerTheme: visualizerTheme ?? this.visualizerTheme,
+      language: language ?? this.language,
     );
   }
 
@@ -93,7 +130,7 @@ class VoiceConfig {
         voiceLocale!.isNotEmpty) {
       await tts.setVoice({'name': voiceName!, 'locale': voiceLocale!});
     } else {
-      await tts.setLanguage(voiceLocale ?? 'en-US');
+      await tts.setLanguage(voiceLocale ?? language.code);
     }
   }
 
@@ -103,6 +140,7 @@ class VoiceConfig {
         'voiceName': voiceName,
         'voiceLocale': voiceLocale,
         'visualizerTheme': visualizerTheme.id,
+        'language': language.code,
       };
 
   factory VoiceConfig.fromJson(Map<String, dynamic> json) {
@@ -113,6 +151,7 @@ class VoiceConfig {
       voiceLocale: json['voiceLocale'] as String?,
       visualizerTheme:
           VoiceVisualizerTheme.fromId(json['visualizerTheme'] as String?),
+      language: AppLanguage.fromCode(json['language'] as String?),
     );
   }
 
@@ -125,9 +164,16 @@ class VoiceConfig {
           pitch == other.pitch &&
           voiceName == other.voiceName &&
           voiceLocale == other.voiceLocale &&
-          visualizerTheme == other.visualizerTheme;
+          visualizerTheme == other.visualizerTheme &&
+          language == other.language;
 
   @override
-  int get hashCode =>
-      Object.hash(speechRate, pitch, voiceName, voiceLocale, visualizerTheme);
+  int get hashCode => Object.hash(
+        speechRate,
+        pitch,
+        voiceName,
+        voiceLocale,
+        visualizerTheme,
+        language,
+      );
 }

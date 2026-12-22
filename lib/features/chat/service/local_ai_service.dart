@@ -45,8 +45,42 @@ class LocalAiService extends ChangeNotifier {
 
   VoiceConfig _voiceConfig = const VoiceConfig();
 
-  /// User-configurable TTS voice, speech rate, pitch, and visualizer theme.
+  /// User-configurable TTS voice, speech rate, pitch, language, and visualizer theme.
   VoiceConfig get voiceConfig => _voiceConfig;
+
+  bool _memoryEnabled = true;
+
+  /// Whether saved local personal memories are injected into chat prompts.
+  bool get memoryEnabled => _memoryEnabled;
+
+  Future<void> setMemoryEnabled(bool enabled) async {
+    _memoryEnabled = enabled;
+    notifyListeners();
+    try {
+      final appDir = await getApplicationSupportDirectory();
+      final file = File('${appDir.path}/memory_prefs.json');
+      await file.writeAsString(jsonEncode({'memoryEnabled': enabled}));
+    } catch (e) {
+      debugPrint('[MEMORY_PREF] Failed to save memory preference: $e');
+    }
+  }
+
+  Future<void> loadSavedMemoryPref() async {
+    try {
+      final appDir = await getApplicationSupportDirectory();
+      final file = File('${appDir.path}/memory_prefs.json');
+      if (await file.exists()) {
+        final content = await file.readAsString();
+        if (content.trim().isNotEmpty) {
+          final map = jsonDecode(content) as Map<String, dynamic>;
+          _memoryEnabled = (map['memoryEnabled'] as bool?) ?? true;
+          notifyListeners();
+        }
+      }
+    } catch (e) {
+      debugPrint('[MEMORY_PREF] Failed to load memory preference: $e');
+    }
+  }
 
   PerformanceMetrics? _performanceMetrics;
   PerformanceMetrics? get performanceMetrics => _performanceMetrics;
@@ -376,6 +410,7 @@ class LocalAiService extends ChangeNotifier {
     await loadSavedInferenceConfig();
     await loadSavedPersonaConfig();
     await loadSavedVoiceConfig();
+    await loadSavedMemoryPref();
     // 1. Check if user previously selected and saved an active model
     final savedId = await getSavedActiveModelId();
     if (savedId != null) {

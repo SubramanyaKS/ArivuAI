@@ -1,4 +1,4 @@
-%% Arivu AI (v1.3.0) — Verified System Architecture Flow
+%% Arivu AI (v2.0 Sprint 2.1) — Verified System Architecture Flow
 flowchart TD
 
 subgraph group_experience["App Experience & Navigation"]
@@ -7,13 +7,14 @@ subgraph group_experience["App Experience & Navigation"]
   node_settings_screen["Settings Screen<br/>[settings_screen.dart]"]
   node_benchmark_screen["Benchmark Diagnostics<br/>[benchmark_screen.dart]"]
   node_manage_models["Manage Models<br/>[manage_models_screen.dart]"]
+  node_memory_manager["Personal Memory Manager<br/>[memory_manager_screen.dart]"]
   node_theme_provider["Theme Provider<br/>[theme_provider.dart]"]
 end
 
 subgraph group_chat_intelligence["Chat & Inference Core"]
   node_chat_screen["Chat Screen<br/>[chat_screen.dart]"]
   node_local_ai_service["Local AI Service<br/>(Mutex Lock & Streaming)<br/>[local_ai_service.dart]"]
-  node_chat_database[("SQLite Database v5<br/>(Chats, Reminders, Docs)<br/>[chat_database.dart]")]
+  node_chat_database[("SQLite Database v6<br/>(Chats, Reminders, Docs, Memories)<br/>[chat_database.dart]")]
   node_chat_export_service["Chat Export Service<br/>[chat_export_service.dart]"]
   node_persona_routing["AI Personas & Auto-Router<br/>[ai_persona.dart]"]
   node_markdown_rendering["Markdown & Code Blocks<br/>[markdown_code_builder.dart]"]
@@ -106,6 +107,8 @@ node_settings_screen -->|"updates threads / ctx / temp"| node_inference_config
 node_settings_screen -->|"updates TTS & visualizer"| node_voice_config
 node_settings_screen -.->|"opens diagnostics"| node_benchmark_screen
 node_settings_screen -.->|"opens model manager"| node_manage_models
+node_settings_screen -.->|"opens memory manager"| node_memory_manager
+node_memory_manager -->|"manages saved facts"| node_chat_database
 node_manage_models -->|"lists catalog"| node_model_catalog
 node_manage_models -->|"hot-swaps / deletes models"| node_local_ai_service
 node_benchmark_screen -->|"measures tok/s & TTFT"| node_local_ai_service
@@ -116,6 +119,7 @@ click node_home_screen "https://github.com/subramanyaks/arivuai/blob/main/lib/fe
 click node_settings_screen "https://github.com/subramanyaks/arivuai/blob/main/lib/features/settings/presentation/settings_screen.dart"
 click node_benchmark_screen "https://github.com/subramanyaks/arivuai/blob/main/lib/features/settings/presentation/benchmark_screen.dart"
 click node_manage_models "https://github.com/subramanyaks/arivuai/blob/main/lib/features/settings/presentation/manage_models_screen.dart"
+click node_memory_manager "https://github.com/subramanyaks/arivuai/blob/main/lib/features/settings/presentation/memory_manager_screen.dart"
 click node_theme_provider "https://github.com/subramanyaks/arivuai/blob/main/lib/provider/theme_provider.dart"
 click node_chat_screen "https://github.com/subramanyaks/arivuai/blob/main/lib/features/chat/presentation/chat_screen.dart"
 click node_local_ai_service "https://github.com/subramanyaks/arivuai/blob/main/lib/features/chat/service/local_ai_service.dart"
@@ -142,7 +146,7 @@ classDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f
 classDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
 classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
-class node_app_shell,node_home_screen,node_settings_screen,node_benchmark_screen,node_manage_models,node_theme_provider,node_user toneBlue
+class node_app_shell,node_home_screen,node_settings_screen,node_benchmark_screen,node_manage_models,node_memory_manager,node_theme_provider,node_user toneBlue
 class node_chat_screen,node_local_ai_service,node_chat_database,node_chat_export_service,node_persona_routing,node_markdown_rendering toneAmber
 class node_voice_assistant,node_voice_config,node_document_workspace,node_document_intelligence,node_document_service toneMint
 class node_tool_registry,node_nlp_normalizer,node_tool_call_parser,node_device_tools toneRose

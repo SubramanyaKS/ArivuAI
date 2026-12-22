@@ -130,10 +130,11 @@ With **Version 1.0** established as a rock-solid, 100% air-gapped offline AI ass
   ├── [x] Voice Visualizer Color Themes
   └── [x] Android Foreground Keep-Alive Service
 ------------------------------------------------------------------------
-[Phase 11] HARDWARE ACCELERATION & OFFLINE STT (v2.0) ◄── NEXT FOCUS
-  ├── Vulkan / OpenCL GPU Acceleration for 3x Tokens/Sec
-  ├── Local Offline Whisper / Vosk STT (Zero Google Play Dependency)
-  └── Wake-Word Engine ("Hey Arivu")
+[Phase 11] v2.0 FOUNDATION, OFFLINE OCR, STT & GPU (v2.0) ◄── IN PROGRESS
+  ├── [x] Sprint 2.1: Opt-In Local Long-Term Memory (SQLite v6) & Multilingual Support
+  ├── [ ] Sprint 2.2: Offline Camera/PDF OCR + Hybrid Semantic Vector RAG v3
+  ├── [ ] Sprint 2.3: Local Offline Whisper STT & Wake-Word ("Hey Arivu")
+  └── [ ] Sprint 2.4: Vulkan / OpenCL GPU Acceleration & Local Vision (SmolVLM)
 ------------------------------------------------------------------------
 [Phase 12] ON-DEVICE MULTIMODAL VISION (v2.2)
   ├── Camera & Photo Ingestion via SmolVLM / Moondream2 GGUF
