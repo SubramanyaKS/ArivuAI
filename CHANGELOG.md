@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.0-alpha.2] - 2026-12-22 (Sprint 2.2)
+
+### Added
+- **100% Offline Camera & Image OCR (`OcrService`)**:
+  - Added `OcrService` (`lib/features/document/service/ocr_service.dart`) powered by bundled on-device ML Kit Text Recognition (`google_mlkit_text_recognition`) and `image_picker`.
+  - Added **Scan Photo / Receipt (Offline OCR)** actions (Camera & Gallery) in `DocumentIntelligenceScreen` that extract text locally, chunk it, and persist it directly into the SQLite Knowledge Shelf with purple `OCR` badges.
+- **Hybrid Semantic RAG v3**:
+  - Upgraded `DocumentService` single-doc and multi-doc retrieval with lightweight morphological stemming (`stemToken`), offline conceptual synonym cluster expansion (`expandQueryConcepts`, e.g. *"quit"* $\leftrightarrow$ *"termination notice"*), and multi-concept query coverage scoring.
+
+---
+
 ## [2.0.0-alpha.1] - 2026-12-21 (Sprint 2.1)
 
 ### Added

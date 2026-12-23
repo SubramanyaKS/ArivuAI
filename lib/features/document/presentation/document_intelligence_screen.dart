@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../chat/service/local_ai_service.dart';
 import '../models/attached_document.dart';
 import '../service/document_service.dart';
+import '../service/ocr_service.dart';
 import 'document_workspace_screen.dart';
 
 /// Dedicated Document Intelligence Hub (Knowledge Shelf).
@@ -174,12 +176,114 @@ class _DocumentIntelligenceScreenState
     );
   }
 
+  Future<void> _scanWithOcr(ImageSource source) async {
+    if (_isUploading) return;
+    setState(() => _isUploading = true);
+
+    try {
+      final doc = await OcrService.instance.scanImageToDocument(source: source);
+      if (doc != null) {
+        await DocumentService.instance.saveToLibrary(doc);
+        if (!mounted) return;
+        setState(() {
+          _documents.insert(0, doc);
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Scanned "${doc.name}" via Offline OCR'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('OCR scan failed: $e'),
+          backgroundColor: const Color(0xFFEF4444),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isUploading = false);
+      }
+    }
+  }
+
+  void _showOcrSourceSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Scan Document (100% Offline OCR)',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Extract text from receipts, book pages, whiteboards, or screenshots locally.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: isDark
+                      ? const Color(0xFF94A3B8)
+                      : const Color(0xFF64748B),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0x228B5CF6),
+                  child: Icon(Icons.camera_alt_rounded, color: Color(0xFF8B5CF6)),
+                ),
+                title: const Text('Take Photo (Camera OCR)'),
+                subtitle: const Text('Capture a printed page, receipt, or note'),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _scanWithOcr(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0x220EA5E9),
+                  child: Icon(Icons.photo_library_rounded, color: Color(0xFF0EA5E9)),
+                ),
+                title: const Text('Choose from Gallery (Image OCR)'),
+                subtitle: const Text('Import an existing photo or screenshot'),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  _scanWithOcr(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Color _badgeColor(String ext) {
     switch (ext) {
       case 'pdf':
         return const Color(0xFFEF4444);
       case 'md':
         return const Color(0xFF6366F1);
+      case 'ocr':
+      case 'png':
+      case 'jpg':
+      case 'jpeg':
+      case 'webp':
+        return const Color(0xFF8B5CF6);
       default:
         return const Color(0xFF10B981);
     }
@@ -242,12 +346,18 @@ class _DocumentIntelligenceScreenState
                   ),
                 ),
               )
-            else
+            else ...[
+              IconButton(
+                tooltip: 'Scan photo or receipt (Offline OCR)',
+                onPressed: _showOcrSourceSheet,
+                icon: const Icon(Icons.document_scanner_rounded),
+              ),
               IconButton(
                 tooltip: 'Upload PDF, TXT, or Markdown',
                 onPressed: _uploadDocument,
                 icon: const Icon(Icons.upload_file_rounded),
               ),
+            ],
           ],
         ],
       ),
@@ -515,6 +625,19 @@ class _DocumentIntelligenceScreenState
                 'Upload PDF, TXT, or MD',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: _isUploading ? null : _showOcrSourceSheet,
+              icon: const Icon(Icons.document_scanner_rounded, size: 18),
+              label: const Text('Scan Photo / Receipt (Offline OCR)'),
             ),
           ],
         ),

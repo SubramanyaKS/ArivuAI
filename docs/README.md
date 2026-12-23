@@ -132,7 +132,8 @@ lib/
 │   │   │   ├── document_intelligence_screen.dart # Persistent Knowledge Shelf & Compare mode
 │   │   │   └── document_workspace_screen.dart    # 2-tab Single & Multi-Doc RAG Workspace
 │   │   └── service/
-│   │       └── document_service.dart   # Isolate PDF parsing, SQLite library & Multi-Doc BM25
+│   │       ├── document_service.dart   # Isolate PDF parsing, SQLite library & Hybrid RAG v3
+│   │       └── ocr_service.dart        # 100% Offline Camera/Gallery OCR (ML Kit)
 │   │
 │   ├── chat/
 │   │   ├── models/

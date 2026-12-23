@@ -25,7 +25,8 @@ subgraph group_voice_documents["Voice & Document Intelligence"]
   node_voice_config["Voice & Visualizer Config<br/>[voice_config.dart]"]
   node_document_intelligence["Document Intelligence Hub<br/>(Knowledge Shelf)<br/>[document_intelligence_screen.dart]"]
   node_document_workspace["Document Workspace<br/>(Single & Multi-Doc RAG)<br/>[document_workspace_screen.dart]"]
-  node_document_service["Document Service<br/>(Isolate PDF + BM25)<br/>[document_service.dart]"]
+  node_document_service["Document Service<br/>(Isolate PDF + Hybrid RAG v3)<br/>[document_service.dart]"]
+  node_ocr_service["Offline OCR Service<br/>(ML Kit Camera/Gallery OCR)<br/>[ocr_service.dart]"]
 end
 
 subgraph group_device_tools["Two-Tier Hybrid Device Tools"]
@@ -80,6 +81,8 @@ node_voice_assistant -.->|"opens settings"| node_settings_screen
 
 %% Document Intelligence Flow
 node_document_intelligence -->|"imports & loads library"| node_document_service
+node_document_intelligence -->|"scans photos & receipts"| node_ocr_service
+node_ocr_service -->|"chunks & persists OCR"| node_document_service
 node_document_intelligence -.->|"opens 1 or 2+ docs"| node_document_workspace
 node_document_workspace -->|"BM25 retrieval & prompts"| node_document_service
 node_document_workspace -->|"grounded streaming RAG"| node_local_ai_service
@@ -132,6 +135,7 @@ click node_voice_config "https://github.com/subramanyaks/arivuai/blob/main/lib/f
 click node_document_workspace "https://github.com/subramanyaks/arivuai/blob/main/lib/features/document/presentation/document_workspace_screen.dart"
 click node_document_intelligence "https://github.com/subramanyaks/arivuai/blob/main/lib/features/document/presentation/document_intelligence_screen.dart"
 click node_document_service "https://github.com/subramanyaks/arivuai/blob/main/lib/features/document/service/document_service.dart"
+click node_ocr_service "https://github.com/subramanyaks/arivuai/blob/main/lib/features/document/service/ocr_service.dart"
 click node_tool_registry "https://github.com/subramanyaks/arivuai/blob/main/lib/tools/tool_registry.dart"
 click node_nlp_normalizer "https://github.com/subramanyaks/arivuai/blob/main/lib/tools/nlp_normalizer.dart"
 click node_tool_call_parser "https://github.com/subramanyaks/arivuai/blob/main/lib/tools/tool_call_parser.dart"
@@ -148,6 +152,6 @@ classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
 class node_app_shell,node_home_screen,node_settings_screen,node_benchmark_screen,node_manage_models,node_memory_manager,node_theme_provider,node_user toneBlue
 class node_chat_screen,node_local_ai_service,node_chat_database,node_chat_export_service,node_persona_routing,node_markdown_rendering toneAmber
-class node_voice_assistant,node_voice_config,node_document_workspace,node_document_intelligence,node_document_service toneMint
+class node_voice_assistant,node_voice_config,node_document_workspace,node_document_intelligence,node_document_service,node_ocr_service toneMint
 class node_tool_registry,node_nlp_normalizer,node_tool_call_parser,node_device_tools toneRose
 class node_model_setup,node_model_catalog,node_inference_config,node_keep_alive,node_llama_engine,node_hugging_face,node_android_system toneIndigo

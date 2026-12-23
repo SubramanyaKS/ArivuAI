@@ -38,7 +38,8 @@ The app boots with an on-device language model (supporting SmolLM2-360M, SmolLM2
   - 🚀 **Application Launcher**: Instant app opening via Android intents (*"Open YouTube"*, *"Launch Camera"*, *"Open WhatsApp"*, *"Open Maps"*, *"Open Browser"*, *"Open Spotify"*).
   - ⚙️ **System Settings Shortcuts**: Direct navigation to Android settings panels without searching (*"Open Wi-Fi settings"*, *"Open Bluetooth"*, *"Open Display settings"*, *"Volume settings"*).
 - **Dedicated Document Intelligence Workspace (Offline RAG & Knowledge Shelf)**:
-  - 📚 **Persistent Knowledge Shelf**: Upload and persist `.pdf`, `.txt`, and `.md` files locally in SQLite so documents remain available across sessions, with background Dart `Isolate` parsing to keep the UI smooth on large PDFs.
+  - 📚 **Persistent Knowledge Shelf & Offline OCR**: Upload `.pdf`, `.txt`, and `.md` files OR **scan receipts, notes, and photos via 100% Offline Camera/Gallery OCR** (`google_mlkit_text_recognition`), persisted in SQLite with background Dart `Isolate` parsing.
+  - 🧠 **Hybrid Semantic RAG v3**: Combines BM25 scoring with morphological stemming, offline conceptual synonym expansion (*"quit"* $\leftrightarrow$ *"termination notice"*), and query coverage ranking across single or multiple documents.
   - ⚖️ **Multi-Document Cross-Referencing**: Select 2+ documents in the Knowledge Shelf to compare, synthesize, and query across files simultaneously with filename-tagged citations (`contract_2025.pdf • Excerpt 1`) and per-document Viewer filters.
   - ⚡ **One-Tap Document Actions**: Instantly generate an *Executive Summary*, *Key Takeaways*, *Q&A Study Flashcards*, *Action Items*, or cross-document *Compare Docs* / *Synthesize All* with a single tap.
   - 🔍 **2-Tab Workspace & Tappable Citations**: Chat with grounded local BM25 RAG on one tab (with tappable citation chips that open verbatim text previews) and search/read extracted document sections offline on the Viewer tab. Also supports quick ad-hoc attachments directly inside regular chat.
@@ -137,6 +138,7 @@ Arivu AI is actively evolving towards a full-featured offline assistant:
 - [x] **Custom AI Personas & Smart Auto-Routing**: Manual role selector, persisted Custom Persona instructions, and `<1ms` Auto-Router with specialist delegation badges.
 - [x] **TTS Voice Customization & Visualizer Themes**: Speech rate & pitch sliders, offline system voice selector with live preview, and 5 orb/equalizer color themes.
 - [x] **Local Long-Term Personal Memory & Multilingual Support (v2.0 Sprint 2.1)**: SQLite v6 `memories` store, `MemoryTool`, Personal Memory Manager UI, and 6-language Chat/STT/TTS support (*English, Kannada, Hindi, Tamil, Telugu, Spanish*).
+- [x] **Offline Camera/Photo OCR & Hybrid Semantic RAG v3 (v2.0 Sprint 2.2)**: On-device ML Kit OCR scanning into Knowledge Shelf plus morphological stemming, conceptual synonym expansion, and query coverage retrieval.
 - [x] **Production Stability, Keep-Alive & Release Hardening**: Native inference concurrency lock, Android Foreground Keep-Alive service, dynamic context window sizing, background Isolate PDF parsing, HTTP Range resumable downloads, OS memory pressure guardrails, and R8-shrunk Android release builds.
 
 ## Model behavior & Storage
