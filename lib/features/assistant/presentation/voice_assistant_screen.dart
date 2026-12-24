@@ -1,5 +1,6 @@
 import 'package:arivu_ai/features/assistant/models/voice_config.dart';
 import 'package:arivu_ai/features/assistant/presentation/voice_utils.dart';
+import 'package:arivu_ai/features/assistant/service/whisper_stt_service.dart';
 import 'package:arivu_ai/tools/tool_registry.dart';
 import 'package:arivu_ai/tools/safety_tool.dart';
 import 'dart:async';
@@ -182,9 +183,57 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
     );
   }
 
+  bool _usingWhisperThisTurn = false;
+
   Future<void> _startListening() async {
     await _stopTts();
 
+    final voiceConfig = widget.aiService.voiceConfig;
+    if (voiceConfig.sttEngine == SttEngine.embeddedWhisper) {
+      final ready = await WhisperSttService.instance.isModelDownloaded();
+      if (ready) {
+        try {
+          _usingWhisperThisTurn = true;
+          setState(() {
+            _state = AssistantState.listening;
+            _userSpeech = '';
+            _aiResponse = '';
+            _statusMessage = 'Listening offline (Whisper)... Tap orb when done';
+          });
+          _liveSoundLevel.value = 0.0;
+          _smoothedSoundLevel = 0.0;
+
+          await WhisperSttService.instance.startListening(
+            lang: voiceConfig.language.whisperLangCode,
+            onPartial: (partial) {
+              if (!mounted || _state != AssistantState.listening) return;
+              setState(() => _userSpeech = partial);
+            },
+            onSoundLevel: (normalized) {
+              if (!mounted || _state != AssistantState.listening) return;
+              _smoothedSoundLevel =
+                  (_smoothedSoundLevel * 0.6) + (normalized * 0.4);
+              _liveSoundLevel.value = _smoothedSoundLevel;
+            },
+          );
+          return;
+        } catch (e) {
+          _usingWhisperThisTurn = false;
+          debugPrint('[WHISPER] Falling back to System STT: $e');
+        }
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Whisper Tiny not downloaded yet — using System On-Device STT. Download in Settings → Speech Recognition Engine.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+
+    _usingWhisperThisTurn = false;
     final available = await _speech.initialize();
     if (!available) {
       if (!mounted) return;
@@ -258,6 +307,17 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
   Future<void> _stopListening() async {
     _liveSoundLevel.value = 0.0;
     _smoothedSoundLevel = 0.0;
+    if (_usingWhisperThisTurn) {
+      _usingWhisperThisTurn = false;
+      setState(() => _statusMessage = 'Finalizing offline Whisper transcript...');
+      final finalText = await WhisperSttService.instance.stopListening();
+      if (!mounted) return;
+      if (finalText.isNotEmpty) {
+        setState(() => _userSpeech = finalText);
+      }
+      _onSpeechDone();
+      return;
+    }
     await _speech.stop();
     _onSpeechDone();
   }
@@ -485,6 +545,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
   @override
   void dispose() {
     _speechRunId++;
+    WhisperSttService.instance.cancelListening();
     _liveSoundLevel.dispose();
     _pulseController.dispose();
     _waveController.dispose();

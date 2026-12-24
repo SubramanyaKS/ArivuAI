@@ -22,7 +22,8 @@ end
 
 subgraph group_voice_documents["Voice & Document Intelligence"]
   node_voice_assistant["Voice Assistant<br/>[voice_assistant_screen.dart]"]
-  node_voice_config["Voice & Visualizer Config<br/>[voice_config.dart]"]
+  node_voice_config["Voice, Language & STT Config<br/>[voice_config.dart]"]
+  node_whisper_stt["Offline Whisper STT<br/>(whisper.cpp + PCM16)<br/>[whisper_stt_service.dart]"]
   node_document_intelligence["Document Intelligence Hub<br/>(Knowledge Shelf)<br/>[document_intelligence_screen.dart]"]
   node_document_workspace["Document Workspace<br/>(Single & Multi-Doc RAG)<br/>[document_workspace_screen.dart]"]
   node_document_service["Document Service<br/>(Isolate PDF + Hybrid RAG v3)<br/>[document_service.dart]"]
@@ -76,7 +77,8 @@ node_chat_screen -.->|"opens settings"| node_settings_screen
 node_voice_assistant -->|"sends speech prompt"| node_local_ai_service
 node_voice_assistant -->|"dispatches tool intent"| node_tool_registry
 node_voice_assistant -->|"applies TTS & orb theme"| node_voice_config
-node_voice_assistant -->|"STT & streaming TTS"| node_android_system
+node_voice_assistant -->|"air-gapped Whisper STT"| node_whisper_stt
+node_voice_assistant -->|"System STT & streaming TTS"| node_android_system
 node_voice_assistant -.->|"opens settings"| node_settings_screen
 
 %% Document Intelligence Flow
@@ -132,6 +134,7 @@ click node_persona_routing "https://github.com/subramanyaks/arivuai/blob/main/li
 click node_markdown_rendering "https://github.com/subramanyaks/arivuai/blob/main/lib/features/chat/widgets/markdown_code_builder.dart"
 click node_voice_assistant "https://github.com/subramanyaks/arivuai/blob/main/lib/features/assistant/presentation/voice_assistant_screen.dart"
 click node_voice_config "https://github.com/subramanyaks/arivuai/blob/main/lib/features/assistant/models/voice_config.dart"
+click node_whisper_stt "https://github.com/subramanyaks/arivuai/blob/main/lib/features/assistant/service/whisper_stt_service.dart"
 click node_document_workspace "https://github.com/subramanyaks/arivuai/blob/main/lib/features/document/presentation/document_workspace_screen.dart"
 click node_document_intelligence "https://github.com/subramanyaks/arivuai/blob/main/lib/features/document/presentation/document_intelligence_screen.dart"
 click node_document_service "https://github.com/subramanyaks/arivuai/blob/main/lib/features/document/service/document_service.dart"
@@ -152,6 +155,6 @@ classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
 class node_app_shell,node_home_screen,node_settings_screen,node_benchmark_screen,node_manage_models,node_memory_manager,node_theme_provider,node_user toneBlue
 class node_chat_screen,node_local_ai_service,node_chat_database,node_chat_export_service,node_persona_routing,node_markdown_rendering toneAmber
-class node_voice_assistant,node_voice_config,node_document_workspace,node_document_intelligence,node_document_service,node_ocr_service toneMint
+class node_voice_assistant,node_voice_config,node_whisper_stt,node_document_workspace,node_document_intelligence,node_document_service,node_ocr_service toneMint
 class node_tool_registry,node_nlp_normalizer,node_tool_call_parser,node_device_tools toneRose
 class node_model_setup,node_model_catalog,node_inference_config,node_keep_alive,node_llama_engine,node_hugging_face,node_android_system toneIndigo

@@ -157,7 +157,9 @@ lib/
 │   │
 │   ├── assistant/
 │   │   ├── models/
-│   │   │   └── voice_config.dart       # TTS rate, pitch, offline voice & visualizer themes
+│   │   │   └── voice_config.dart       # TTS rate, pitch, language, STT engine & themes
+│   │   ├── service/
+│   │   │   └── whisper_stt_service.dart# 100% Air-Gapped Offline Whisper STT (whisper.cpp)
 │   │   └── presentation/
 │   │       ├── voice_assistant_screen.dart # Interactive voice UI with animated orb & wave bars
 │   │       └── voice_utils.dart        # Spoken text sanitization & 5 visualizer themes

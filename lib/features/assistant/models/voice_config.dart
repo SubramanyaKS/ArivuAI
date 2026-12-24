@@ -72,6 +72,9 @@ enum AppLanguage {
     return '\nLanguage Preference: Respond naturally in $label ($nativeLabel) unless the user explicitly asks for another language.';
   }
 
+  /// Returns the 2-letter ISO-639-1 language code for Whisper STT.
+  String get whisperLangCode => code.split('-').first.toLowerCase();
+
   static AppLanguage fromCode(String? code) {
     for (final lang in AppLanguage.values) {
       if (lang.code == code) return lang;
@@ -80,7 +83,38 @@ enum AppLanguage {
   }
 }
 
-/// Persisted user preferences for Text-to-Speech (TTS), Language, and Voice Visualizer.
+/// Speech-to-Text engine backend (v2.0 Sprint 2.3).
+enum SttEngine {
+  systemOnDevice(
+    id: 'system',
+    label: 'System On-Device',
+    description: 'Instant • 0 MB • Uses device speech pack',
+  ),
+  embeddedWhisper(
+    id: 'whisper',
+    label: 'Offline Whisper',
+    description: '100% Air-Gapped • ~74 MB • Zero Google dependency',
+  );
+
+  final String id;
+  final String label;
+  final String description;
+
+  const SttEngine({
+    required this.id,
+    required this.label,
+    required this.description,
+  });
+
+  static SttEngine fromId(String? id) {
+    for (final engine in SttEngine.values) {
+      if (engine.id == id) return engine;
+    }
+    return SttEngine.systemOnDevice;
+  }
+}
+
+/// Persisted user preferences for Text-to-Speech (TTS), Language, STT Engine, and Voice Visualizer.
 class VoiceConfig {
   final double speechRate;
   final double pitch;
@@ -88,6 +122,7 @@ class VoiceConfig {
   final String? voiceLocale;
   final VoiceVisualizerTheme visualizerTheme;
   final AppLanguage language;
+  final SttEngine sttEngine;
 
   const VoiceConfig({
     this.speechRate = 0.5,
@@ -96,6 +131,7 @@ class VoiceConfig {
     this.voiceLocale,
     this.visualizerTheme = VoiceVisualizerTheme.indigoPulse,
     this.language = AppLanguage.english,
+    this.sttEngine = SttEngine.systemOnDevice,
   });
 
   static const VoiceConfig defaults = VoiceConfig();
@@ -108,6 +144,7 @@ class VoiceConfig {
     bool clearVoice = false,
     VoiceVisualizerTheme? visualizerTheme,
     AppLanguage? language,
+    SttEngine? sttEngine,
   }) {
     return VoiceConfig(
       speechRate: speechRate ?? this.speechRate,
@@ -116,6 +153,7 @@ class VoiceConfig {
       voiceLocale: clearVoice ? null : (voiceLocale ?? this.voiceLocale),
       visualizerTheme: visualizerTheme ?? this.visualizerTheme,
       language: language ?? this.language,
+      sttEngine: sttEngine ?? this.sttEngine,
     );
   }
 
@@ -141,6 +179,7 @@ class VoiceConfig {
         'voiceLocale': voiceLocale,
         'visualizerTheme': visualizerTheme.id,
         'language': language.code,
+        'sttEngine': sttEngine.id,
       };
 
   factory VoiceConfig.fromJson(Map<String, dynamic> json) {
@@ -152,6 +191,7 @@ class VoiceConfig {
       visualizerTheme:
           VoiceVisualizerTheme.fromId(json['visualizerTheme'] as String?),
       language: AppLanguage.fromCode(json['language'] as String?),
+      sttEngine: SttEngine.fromId(json['sttEngine'] as String?),
     );
   }
 
@@ -165,7 +205,8 @@ class VoiceConfig {
           voiceName == other.voiceName &&
           voiceLocale == other.voiceLocale &&
           visualizerTheme == other.visualizerTheme &&
-          language == other.language;
+          language == other.language &&
+          sttEngine == other.sttEngine;
 
   @override
   int get hashCode => Object.hash(
@@ -175,5 +216,6 @@ class VoiceConfig {
         voiceLocale,
         visualizerTheme,
         language,
+        sttEngine,
       );
 }

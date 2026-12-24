@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.0-alpha.3] - 2026-12-23 (Sprint 2.3)
+
+### Added
+- **100% Air-Gapped Offline Speech-to-Text (`WhisperSttService`)**:
+  - Added `WhisperSttService` (`lib/features/assistant/service/whisper_stt_service.dart`) powered by `whisper_ggml` (`whisper.cpp`) and 16 kHz mono PCM16 audio streaming (`record`).
+  - Added `SttEngine` selector (`System On-Device` vs. `Offline Whisper`) in `VoiceConfig` and **Settings → VOICE & VISUALIZER → Speech Recognition Engine** with 1-tap SHA-256 verified **Download Whisper Tiny (~74.1 MB)** and **Delete** controls (protected by `KeepAliveService`).
+  - Wired live Whisper streaming + PCM16 RMS equalizer animation into `VoiceAssistantScreen` with automatic graceful fallback to System STT if weights aren't downloaded yet.
+
+---
+
 ## [2.0.0-alpha.2] - 2026-12-22 (Sprint 2.2)
 
 ### Added
