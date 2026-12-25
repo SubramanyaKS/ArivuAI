@@ -1,4 +1,4 @@
-%% Arivu AI (v2.0 Sprint 2.1) — Verified System Architecture Flow
+%% Arivu AI (v2.0) — Verified System Architecture Flow
 flowchart TD
 
 subgraph group_experience["App Experience & Navigation"]
@@ -42,7 +42,7 @@ subgraph group_model_management["Model Management & Native Runtime"]
   node_model_catalog["Model Catalog<br/>[model_catalog.dart]"]
   node_inference_config["Inference Configuration<br/>[inference_config.dart]"]
   node_keep_alive["Foreground Keep-Alive<br/>[keep_alive_service.dart]"]
-  node_llama_engine["llamadart / llama.cpp<br/>(On-Device GGUF Engine)"]
+  node_llama_engine["llamadart / llama.cpp<br/>(On-Device GGUF + GPU Offload + Vision mmproj)"]
 end
 
 node_user(("Phone User"))
@@ -69,6 +69,7 @@ node_chat_screen -->|"loads, pins & persists chats"| node_chat_database
 node_chat_screen -->|"exports & shares"| node_chat_export_service
 node_chat_screen -->|"renders markdown"| node_markdown_rendering
 node_chat_screen -->|"quick ad-hoc RAG"| node_document_service
+node_chat_screen -->|"photo OCR fallback"| node_ocr_service
 node_chat_screen -->|"dispatches tool intent"| node_tool_registry
 node_chat_screen -->|"reads TTS settings"| node_voice_config
 node_chat_screen -.->|"opens settings"| node_settings_screen

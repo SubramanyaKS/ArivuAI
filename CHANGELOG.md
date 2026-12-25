@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.0] - 2026-12-24 (Sprint 2.4 — v2.0 Complete)
+
+### Added
+- **GPU Acceleration (`useGpuAcceleration` with Automatic CPU Fallback)**:
+  - Added `useGpuAcceleration` (`gpuLayers: 99` vs `0`) in `InferenceConfig` (`inference_config.json`) and a **Hardware Backend** selector (`CPU Only (Safe)` vs `GPU Accelerated`) in **Settings → INFERENCE PARAMETERS**.
+  - Added `_setModelWithGpuFallback(...)` in `LocalAiService` to offload layers to mobile GPU when enabled and automatically fall back to CPU (`gpuLayers: 0`) if a device lacks Vulkan/GPU support.
+- **On-Device Multimodal Vision Assistant (`SmolVLM-500M Vision` + `mmproj`)**:
+  - Extended `ModelSpec` with `supportsVision`, `mmprojFileName`, `mmprojDownloadUrl`, `mmprojSizeBytes`, and `totalSizeBytes`.
+  - Updated `LocalAiService` to automatically download, verify, load (`LlamaModel(..., projector: ...)`), and clean up multimodal `mmproj` projector files, plus pass `LlamaImageContent` during `askStream(..., imagePath: ...)`.
+  - Added Camera / Gallery photo attachment UI & thumbnail preview chip in `ChatScreen`: uses native on-device Vision when a vision model is active, and seamlessly falls back to offline ML Kit OCR on text-only models.
+- **3 New 100% Ungated Apache 2.0 Models (8-Model Catalog)**:
+  - Added **Qwen3 1.7B Instruct (Q4_K_M)** (~1.19 GB), **Qwen2.5 Coder 1.5B Instruct (Q4_K_M)** (~1.04 GB), and **SmolVLM 500M Vision (Q8_0 + mmproj)** (~595 MB total) to `assets/models/model_catalog.json` — zero Terms & Conditions gates or auth tokens required.
+
+---
+
 ## [2.0.0-alpha.3] - 2026-12-23 (Sprint 2.3)
 
 ### Added

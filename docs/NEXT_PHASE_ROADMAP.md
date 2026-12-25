@@ -130,11 +130,11 @@ With **Version 1.0** established as a rock-solid, 100% air-gapped offline AI ass
   ├── [x] Voice Visualizer Color Themes
   └── [x] Android Foreground Keep-Alive Service
 ------------------------------------------------------------------------
-[Phase 11] v2.0 FOUNDATION, OFFLINE OCR, STT & GPU (v2.0) ◄── IN PROGRESS
+[Phase 11] v2.0 FOUNDATION, OFFLINE OCR, STT, GPU & VISION (v2.0) ◄── COMPLETED
   ├── [x] Sprint 2.1: Opt-In Local Long-Term Memory (SQLite v6) & Multilingual Support
   ├── [x] Sprint 2.2: Offline Camera/Photo OCR + Hybrid Semantic RAG v3 (Stemming & Synonyms)
   ├── [x] Sprint 2.3: 100% Air-Gapped Offline Whisper STT (`whisper_ggml` + `record`)
-  └── [ ] Sprint 2.4: Vulkan / OpenCL GPU Acceleration & Local Vision (SmolVLM)
+  └── [x] Sprint 2.4: GPU Acceleration (CPU Fallback), Local Vision (SmolVLM-500M) & 8-Model Catalog
 ------------------------------------------------------------------------
 [Phase 12] ON-DEVICE MULTIMODAL VISION (v2.2)
   ├── Camera & Photo Ingestion via SmolVLM / Moondream2 GGUF

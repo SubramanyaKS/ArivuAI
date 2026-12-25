@@ -623,6 +623,105 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         : const Color(0xFFE2E8F0),
                   ),
 
+                  // HARDWARE ACCELERATION (GPU OFFLOAD v2.0)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Hardware Backend',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: (inferenceConfig.useGpuAcceleration
+                                        ? const Color(0xFF10B981)
+                                        : const Color(0xFF6366F1))
+                                    .withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                inferenceConfig.useGpuAcceleration
+                                    ? 'GPU Accelerated'
+                                    : 'CPU Only',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: inferenceConfig.useGpuAcceleration
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFF6366F1),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Offload layers to mobile GPU (Vulkan/Metal) for faster tok/s. Automatically falls back to CPU if unsupported.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          children: [false, true].map((useGpu) {
+                            final isSelected =
+                                inferenceConfig.useGpuAcceleration == useGpu;
+                            return ChoiceChip(
+                              label: Text(
+                                useGpu ? 'GPU Accelerated' : 'CPU Only (Safe)',
+                              ),
+                              selected: isSelected,
+                              selectedColor: useGpu
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFF6366F1),
+                              labelStyle: TextStyle(
+                                color: isSelected
+                                    ? Colors.white
+                                    : (isDark
+                                        ? Colors.white70
+                                        : const Color(0xFF334155)),
+                                fontWeight: isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
+                              onSelected: (_) async {
+                                await _aiService.updateInferenceConfig(
+                                  inferenceConfig.copyWith(
+                                    useGpuAcceleration: useGpu,
+                                  ),
+                                );
+                                if (mounted) setState(() {});
+                              },
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  Divider(
+                    height: 1,
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : const Color(0xFFE2E8F0),
+                  ),
+
                   // SAMPLING TEMPERATURE
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
