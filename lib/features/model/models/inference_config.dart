@@ -12,26 +12,35 @@ class InferenceConfig {
   /// Maximum tokens to generate per response turn.
   final int maxTokens;
 
+  /// Enables GPU layer offloading (Vulkan on Android / Metal on iOS) with automatic CPU fallback.
+  final bool useGpuAcceleration;
+
   const InferenceConfig({
     this.numberOfThreads = 4,
     this.contextSize = 2048,
     this.temperature = 0.3,
     this.maxTokens = 256,
+    this.useGpuAcceleration = false,
   });
 
   static const defaults = InferenceConfig();
+
+  /// Number of layers to offload to GPU (`99` = full offload, `0` = CPU only).
+  int get gpuLayers => useGpuAcceleration ? 99 : 0;
 
   InferenceConfig copyWith({
     int? numberOfThreads,
     int? contextSize,
     double? temperature,
     int? maxTokens,
+    bool? useGpuAcceleration,
   }) {
     return InferenceConfig(
       numberOfThreads: numberOfThreads ?? this.numberOfThreads,
       contextSize: contextSize ?? this.contextSize,
       temperature: temperature ?? this.temperature,
       maxTokens: maxTokens ?? this.maxTokens,
+      useGpuAcceleration: useGpuAcceleration ?? this.useGpuAcceleration,
     );
   }
 
@@ -40,6 +49,7 @@ class InferenceConfig {
     'contextSize': contextSize,
     'temperature': temperature,
     'maxTokens': maxTokens,
+    'useGpuAcceleration': useGpuAcceleration,
   };
 
   factory InferenceConfig.fromJson(Map<String, dynamic> json) => InferenceConfig(
@@ -47,6 +57,7 @@ class InferenceConfig {
     contextSize: json['contextSize'] as int? ?? 2048,
     temperature: (json['temperature'] as num?)?.toDouble() ?? 0.3,
     maxTokens: json['maxTokens'] as int? ?? 256,
+    useGpuAcceleration: json['useGpuAcceleration'] as bool? ?? false,
   );
 
   @override
@@ -57,12 +68,14 @@ class InferenceConfig {
           numberOfThreads == other.numberOfThreads &&
           contextSize == other.contextSize &&
           temperature == other.temperature &&
-          maxTokens == other.maxTokens;
+          maxTokens == other.maxTokens &&
+          useGpuAcceleration == other.useGpuAcceleration;
 
   @override
   int get hashCode =>
       numberOfThreads.hashCode ^
       contextSize.hashCode ^
       temperature.hashCode ^
-      maxTokens.hashCode;
+      maxTokens.hashCode ^
+      useGpuAcceleration.hashCode;
 }

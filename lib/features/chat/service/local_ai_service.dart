@@ -11,6 +11,7 @@ import 'package:arivu_ai/features/assistant/models/voice_config.dart';
 import 'package:arivu_ai/features/chat/models/ai_persona.dart';
 import 'package:arivu_ai/features/chat/models/chat_message.dart';
 import 'package:arivu_ai/features/chat/models/performance_metrics.dart';
+import 'package:arivu_ai/features/chat/service/keep_alive_service.dart';
 import 'package:arivu_ai/features/chat/service/think_filter.dart';
 import 'package:arivu_ai/features/model/models/inference_config.dart';
 import 'package:arivu_ai/features/model/models/model_catalog.dart';
@@ -44,8 +45,42 @@ class LocalAiService extends ChangeNotifier {
 
   VoiceConfig _voiceConfig = const VoiceConfig();
 
-  /// User-configurable TTS voice, speech rate, pitch, and visualizer theme.
+  /// User-configurable TTS voice, speech rate, pitch, language, and visualizer theme.
   VoiceConfig get voiceConfig => _voiceConfig;
+
+  bool _memoryEnabled = true;
+
+  /// Whether saved local personal memories are injected into chat prompts.
+  bool get memoryEnabled => _memoryEnabled;
+
+  Future<void> setMemoryEnabled(bool enabled) async {
+    _memoryEnabled = enabled;
+    notifyListeners();
+    try {
+      final appDir = await getApplicationSupportDirectory();
+      final file = File('${appDir.path}/memory_prefs.json');
+      await file.writeAsString(jsonEncode({'memoryEnabled': enabled}));
+    } catch (e) {
+      debugPrint('[MEMORY_PREF] Failed to save memory preference: $e');
+    }
+  }
+
+  Future<void> loadSavedMemoryPref() async {
+    try {
+      final appDir = await getApplicationSupportDirectory();
+      final file = File('${appDir.path}/memory_prefs.json');
+      if (await file.exists()) {
+        final content = await file.readAsString();
+        if (content.trim().isNotEmpty) {
+          final map = jsonDecode(content) as Map<String, dynamic>;
+          _memoryEnabled = (map['memoryEnabled'] as bool?) ?? true;
+          notifyListeners();
+        }
+      }
+    } catch (e) {
+      debugPrint('[MEMORY_PREF] Failed to load memory preference: $e');
+    }
+  }
 
   PerformanceMetrics? _performanceMetrics;
   PerformanceMetrics? get performanceMetrics => _performanceMetrics;
@@ -154,6 +189,17 @@ class LocalAiService extends ChangeNotifier {
     return File('${modelDir.path}/${modelSpec.fileName}');
   }
 
+  /// Returns the local File for a vision model's multimodal projector (`mmproj`), or null.
+  Future<File?> getProjectorFile([ModelSpec? spec]) async {
+    final modelSpec = spec ?? _activeModel;
+    if (!modelSpec.supportsVision || modelSpec.mmprojFileName == null) {
+      return null;
+    }
+    final appDir = await getApplicationSupportDirectory();
+    final modelDir = Directory.fromUri(appDir.uri.resolve('models'));
+    return File('${modelDir.path}/${modelSpec.mmprojFileName}');
+  }
+
   /// Checks if a specific model specification is downloaded and has a valid GGUF header.
   Future<bool> isModelDownloaded(ModelSpec spec) async {
     final file = await getModelFile(spec);
@@ -189,9 +235,18 @@ class LocalAiService extends ChangeNotifier {
     }
 
     final file = await getModelFile(spec);
+    var deleted = false;
     if (await file.exists()) {
       await file.delete();
       debugPrint('[MODEL] Deleted model file: ${file.path}');
+      deleted = true;
+    }
+    final projFile = await getProjectorFile(spec);
+    if (projFile != null && await projFile.exists()) {
+      await projFile.delete();
+      debugPrint('[MODEL] Deleted vision projector file: ${projFile.path}');
+    }
+    if (deleted) {
       notifyListeners();
       return true;
     }
@@ -341,30 +396,109 @@ class LocalAiService extends ChangeNotifier {
     notifyListeners();
     await _saveInferenceConfig(newConfig);
 
-    // If contextSize or numberOfThreads changed and model is currently loaded,
+    // If contextSize, numberOfThreads, or GPU acceleration changed and model is loaded,
     // re-initialize ModelParams on the active model.
     if (_isLoaded &&
         (oldConfig.contextSize != newConfig.contextSize ||
-         oldConfig.numberOfThreads != newConfig.numberOfThreads)) {
+            oldConfig.numberOfThreads != newConfig.numberOfThreads ||
+            oldConfig.useGpuAcceleration != newConfig.useGpuAcceleration)) {
       debugPrint(
-        '[INFERENCE] Re-applying ModelParams: threads=${newConfig.numberOfThreads}, contextSize=${newConfig.contextSize}',
+        '[INFERENCE] Re-applying ModelParams: threads=${newConfig.numberOfThreads}, contextSize=${newConfig.contextSize}, gpuLayers=${newConfig.gpuLayers}',
       );
       final modelFile = await getModelFile(_activeModel);
+      final projFile = await getProjectorFile(_activeModel);
       if (await modelFile.exists()) {
         final lock = await _acquireEngineLock();
         try {
-          await _engine.setModel(
-            LlamaModel(ModelSource.path(modelFile.path)),
-            params: ModelParams(
-              contextSize: newConfig.contextSize,
-              numberOfThreads: newConfig.numberOfThreads,
-            ),
+          await _setModelWithGpuFallback(
+            modelPath: modelFile.path,
+            projectorPath: (projFile != null && await projFile.exists())
+                ? projFile.path
+                : null,
+            config: newConfig,
           );
         } finally {
           _releaseEngineLock(lock);
         }
       }
     }
+  }
+
+  /// Loads native llama.cpp weights with GPU offloading when enabled,
+  /// automatically falling back to CPU (`gpuLayers: 0`) if GPU initialization fails.
+  Future<void> _setModelWithGpuFallback({
+    required String modelPath,
+    String? projectorPath,
+    required InferenceConfig config,
+  }) async {
+    final llamaModel = LlamaModel(
+      ModelSource.path(modelPath),
+      projector: projectorPath != null ? ModelSource.path(projectorPath) : null,
+    );
+
+    try {
+      await _engine.setModel(
+        llamaModel,
+        params: ModelParams(
+          contextSize: config.contextSize,
+          numberOfThreads: config.numberOfThreads,
+          gpuLayers: config.gpuLayers,
+        ),
+      );
+    } catch (e) {
+      if (config.useGpuAcceleration) {
+        debugPrint(
+          '[GPU] GPU offload failed ($e); safely falling back to CPU (gpuLayers=0).',
+        );
+        await _engine.setModel(
+          llamaModel,
+          params: ModelParams(
+            contextSize: config.contextSize,
+            numberOfThreads: config.numberOfThreads,
+            gpuLayers: 0,
+          ),
+        );
+      } else {
+        rethrow;
+      }
+    }
+  }
+
+  /// Downloads and caches the optional `mmproj` GGUF file for vision models.
+  Future<String?> _prepareProjector(ModelSpec spec) async {
+    if (!spec.supportsVision ||
+        spec.mmprojFileName == null ||
+        spec.mmprojDownloadUrl == null) {
+      return null;
+    }
+
+    final projFile = await getProjectorFile(spec);
+    if (projFile == null) return null;
+    if (await _hasGgufHeader(projFile)) return projFile.path;
+
+    final partial = File('${projFile.path}.part');
+    final existingBytes = await partial.exists() ? await partial.length() : 0;
+    final cancelToken = CancelToken();
+
+    await KeepAliveService.instance.runProtected(
+      () async {
+        await _downloadWithResume(
+          url: spec.mmprojDownloadUrl!,
+          partialFile: partial,
+          existingBytes: existingBytes,
+          cancelToken: cancelToken,
+        );
+        if (!await _hasGgufHeader(partial)) {
+          await partial.delete();
+          throw StateError('Downloaded vision projector is not a valid GGUF file.');
+        }
+        await partial.rename(projFile.path);
+      },
+      title: 'Arivu AI — Vision Projector',
+      text: 'Downloading vision encoder for ${spec.name}...',
+    );
+
+    return projFile.path;
   }
 
   /// Discovers the best model to boot with:
@@ -375,6 +509,7 @@ class LocalAiService extends ChangeNotifier {
     await loadSavedInferenceConfig();
     await loadSavedPersonaConfig();
     await loadSavedVoiceConfig();
+    await loadSavedMemoryPref();
     // 1. Check if user previously selected and saved an active model
     final savedId = await getSavedActiveModelId();
     if (savedId != null) {
@@ -432,6 +567,10 @@ class LocalAiService extends ChangeNotifier {
     notifyListeners();
 
     final downloadTimer = Stopwatch()..start();
+    await KeepAliveService.instance.start(
+      title: 'Arivu AI — Downloading Model',
+      text: 'Downloading ${modelSpec.name} (${modelSpec.sizeFormatted})...',
+    );
 
     try {
       await _downloadWithResume(
@@ -486,6 +625,7 @@ class LocalAiService extends ChangeNotifier {
         _activeDownloadCancelToken = null;
         notifyListeners();
       }
+      await KeepAliveService.instance.stop();
       downloadTimer.stop();
 
       debugPrint(
@@ -625,6 +765,7 @@ class LocalAiService extends ChangeNotifier {
         spec: targetSpec,
         onDownloadProgress: onDownloadProgress,
       );
+      final projectorPath = await _prepareProjector(targetSpec);
 
       prepareTimer.stop();
 
@@ -644,12 +785,10 @@ class LocalAiService extends ChangeNotifier {
       final lock = await _acquireEngineLock();
 
       try {
-        await _engine.setModel(
-          LlamaModel(ModelSource.path(modelPath)),
-          params: ModelParams(
-            contextSize: _inferenceConfig.contextSize,
-            numberOfThreads: _inferenceConfig.numberOfThreads,
-          ),
+        await _setModelWithGpuFallback(
+          modelPath: modelPath,
+          projectorPath: projectorPath,
+          config: _inferenceConfig,
         );
       } finally {
         _releaseEngineLock(lock);
@@ -729,6 +868,7 @@ Strict Operating Rules:
     String? systemPrompt,
     int? maxTokens,
     double? temperature,
+    String? imagePath,
   }) async* {
     if (!_isLoaded) {
       throw StateError('Model has not been loaded');
@@ -752,6 +892,10 @@ Strict Operating Rules:
     final isThinkingModel = _activeModel.id.toLowerCase().contains('qwen3');
 
     final lock = await _acquireEngineLock();
+    await KeepAliveService.instance.start(
+      title: 'Arivu AI',
+      text: 'Generating offline response...',
+    );
 
     void recordVisibleText(String text) {
       if (text.isEmpty) return;
@@ -771,14 +915,26 @@ Strict Operating Rules:
             text: effectiveSystemPrompt.trim(),
           ),
           for (var i = 0; i < conversation.length; i++)
-            LlamaChatMessage.fromText(
-              role: LlamaChatRole.values.byName(conversation[i].role),
-              text: i == conversation.length - 1 &&
-                      conversation[i].role == 'user' &&
-                      isThinkingModel
-                  ? '${conversation[i].content}\n/no_think'
-                  : conversation[i].content,
-            ),
+            if (i == conversation.length - 1 &&
+                conversation[i].role == 'user' &&
+                imagePath != null &&
+                _activeModel.supportsVision)
+              LlamaChatMessage.withContent(
+                role: LlamaChatRole.user,
+                content: [
+                  LlamaImageContent(path: imagePath),
+                  LlamaTextContent(conversation[i].content),
+                ],
+              )
+            else
+              LlamaChatMessage.fromText(
+                role: LlamaChatRole.values.byName(conversation[i].role),
+                text: i == conversation.length - 1 &&
+                        conversation[i].role == 'user' &&
+                        isThinkingModel
+                    ? '${conversation[i].content}\n/no_think'
+                    : conversation[i].content,
+              ),
         ],
         params: GenerationParams(maxTokens: effectiveMaxTokens, temp: effectiveTemp),
         enableThinking: false,
@@ -801,6 +957,7 @@ Strict Operating Rules:
         yield remaining;
       }
     } finally {
+      await KeepAliveService.instance.stop();
       _releaseEngineLock(lock);
       generationTimer.stop();
 

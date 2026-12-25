@@ -5,6 +5,7 @@ import 'safety_tool.dart';
 import 'battery_tool.dart';
 import 'torch_tool.dart';
 import 'reminder_parser.dart';
+import 'memory_tool.dart';
 import 'alarm_tool.dart';
 import 'calculator_tool.dart';
 import 'device_settings_tool.dart';
@@ -40,6 +41,7 @@ class ToolRegistry {
     const SafetyTool(),
     const TorchTool(),
     const ReminderTool(),
+    const MemoryTool(),
     const BatteryTool(),
     const AlarmTimerTool(),
     const CalculatorTool(),
@@ -136,6 +138,10 @@ class ToolRegistry {
       'timer',
       'remind',
       'reminder',
+      'remember',
+      'forget',
+      'memory',
+      'memories',
       'clock',
       'wake',
       'torch',

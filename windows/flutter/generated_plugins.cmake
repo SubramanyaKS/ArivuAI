@@ -4,7 +4,10 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   battery_plus
+  ffmpeg_kit_flutter_new_min
+  file_selector_windows
   flutter_tts
+  record_windows
   share_plus
   speech_to_text_windows
   url_launcher_windows
@@ -13,6 +16,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
   flutter_local_notifications_windows
   jni
+  whisper_ggml
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

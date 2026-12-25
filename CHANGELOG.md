@@ -7,9 +7,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [2.0.0] - 2026-12-24 (Sprint 2.4 — v2.0 Complete)
+
+### Added
+- **GPU Acceleration (`useGpuAcceleration` with Automatic CPU Fallback)**:
+  - Added `useGpuAcceleration` (`gpuLayers: 99` vs `0`) in `InferenceConfig` (`inference_config.json`) and a **Hardware Backend** selector (`CPU Only (Safe)` vs `GPU Accelerated`) in **Settings → INFERENCE PARAMETERS**.
+  - Added `_setModelWithGpuFallback(...)` in `LocalAiService` to offload layers to mobile GPU when enabled and automatically fall back to CPU (`gpuLayers: 0`) if a device lacks Vulkan/GPU support.
+- **On-Device Multimodal Vision Assistant (`SmolVLM-500M Vision` + `mmproj`)**:
+  - Extended `ModelSpec` with `supportsVision`, `mmprojFileName`, `mmprojDownloadUrl`, `mmprojSizeBytes`, and `totalSizeBytes`.
+  - Updated `LocalAiService` to automatically download, verify, load (`LlamaModel(..., projector: ...)`), and clean up multimodal `mmproj` projector files, plus pass `LlamaImageContent` during `askStream(..., imagePath: ...)`.
+  - Added Camera / Gallery photo attachment UI & thumbnail preview chip in `ChatScreen`: uses native on-device Vision when a vision model is active, and seamlessly falls back to offline ML Kit OCR on text-only models.
+- **3 New 100% Ungated Apache 2.0 Models (8-Model Catalog)**:
+  - Added **Qwen3 1.7B Instruct (Q4_K_M)** (~1.19 GB), **Qwen2.5 Coder 1.5B Instruct (Q4_K_M)** (~1.04 GB), and **SmolVLM 500M Vision (Q8_0 + mmproj)** (~595 MB total) to `assets/models/model_catalog.json` — zero Terms & Conditions gates or auth tokens required.
+
+---
+
+## [2.0.0-alpha.3] - 2026-12-23 (Sprint 2.3)
+
+### Added
+- **100% Air-Gapped Offline Speech-to-Text (`WhisperSttService`)**:
+  - Added `WhisperSttService` (`lib/features/assistant/service/whisper_stt_service.dart`) powered by `whisper_ggml` (`whisper.cpp`) and 16 kHz mono PCM16 audio streaming (`record`).
+  - Added `SttEngine` selector (`System On-Device` vs. `Offline Whisper`) in `VoiceConfig` and **Settings → VOICE & VISUALIZER → Speech Recognition Engine** with 1-tap SHA-256 verified **Download Whisper Tiny (~74.1 MB)** and **Delete** controls (protected by `KeepAliveService`).
+  - Wired live Whisper streaming + PCM16 RMS equalizer animation into `VoiceAssistantScreen` with automatic graceful fallback to System STT if weights aren't downloaded yet.
+
+---
+
+## [2.0.0-alpha.2] - 2026-12-22 (Sprint 2.2)
+
+### Added
+- **100% Offline Camera & Image OCR (`OcrService`)**:
+  - Added `OcrService` (`lib/features/document/service/ocr_service.dart`) powered by bundled on-device ML Kit Text Recognition (`google_mlkit_text_recognition`) and `image_picker`.
+  - Added **Scan Photo / Receipt (Offline OCR)** actions (Camera & Gallery) in `DocumentIntelligenceScreen` that extract text locally, chunk it, and persist it directly into the SQLite Knowledge Shelf with purple `OCR` badges.
+- **Hybrid Semantic RAG v3**:
+  - Upgraded `DocumentService` single-doc and multi-doc retrieval with lightweight morphological stemming (`stemToken`), offline conceptual synonym cluster expansion (`expandQueryConcepts`, e.g. *"quit"* $\leftrightarrow$ *"termination notice"*), and multi-concept query coverage scoring.
+
+---
+
+## [2.0.0-alpha.1] - 2026-12-21 (Sprint 2.1)
+
+### Added
+- **Opt-In Local Long-Term Personal Memory (SQLite v6)**:
+  - Upgraded SQLite schema to **v6** adding an indexed `memories` table (`idx_memories_created`) in `ChatDatabase`.
+  - Added `MemoryTool` (`lib/tools/memory_tool.dart`) registered in `ToolRegistry` supporting `<1ms` Fast-Path and structured LLM calls to save (*"Remember that I am a Flutter developer"*), list (*"What do you remember about me?"*), forget specific facts, or clear all memories.
+  - Automatically injects up to 10 recent local memories into chat prompts when enabled (`memoryEnabled` persisted in `memory_prefs.json`).
+  - Added `MemoryManagerScreen` (**Settings → Personal Memory**) to toggle memory ON/OFF, add facts manually, delete individual facts, or wipe all memories.
+- **Multilingual Voice & Chat Support (`AppLanguage`)**:
+  - Added `AppLanguage` presets (*English*, *ಕನ್ನಡ Kannada*, *हिन्दी Hindi*, *தமிழ் Tamil*, *తెలుగు Telugu*, *Español Spanish*) inside `VoiceConfig` (`voice_config.json`).
+  - Wired preferred language across `ChatScreen` (response language instruction), `VoiceAssistantScreen` (STT `localeId` + response language), `FlutterTts` locale, and **Settings → VOICE & VISUALIZER → Preferred Language**.
+
+---
+
 ## [1.3.0] - 2026-11-24
 
 ### Added
+- **Android Foreground Keep-Alive Service**:
+  - Added pure native Kotlin `InferenceKeepAliveService` (`foregroundServiceType="dataSync"`) and `MainActivity` `MethodChannel` bridge (`com.subramanya.arivu_ai/keep_alive`) with silent, low-priority ongoing notifications.
+  - Added reference-counted Dart `KeepAliveService` wired automatically into `LocalAiService` to protect long GGUF model downloads and LLM generations when switching apps or locking the screen.
+
 - **TTS Voice Customization & Voice Visualizer Themes**:
   - Added `VoiceConfig` & 5 `VoiceVisualizerTheme` presets (*Indigo Pulse*, *Neon Cyan*, *Sunset Amber*, *Cyberpunk Green*, *OLED Mono*) persisted locally to `voice_config.json`.
   - Added **VOICE & VISUALIZER** controls in Settings: Speech Rate slider (`0.25x–1.0x`), Voice Pitch slider (`0.5x–1.5x`), offline system voice selector, live **"Preview Voice"** audio sample, and visualizer theme swatches.

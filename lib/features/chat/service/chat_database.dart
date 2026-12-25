@@ -18,7 +18,7 @@ class ChatDatabase {
 
     _database = await openDatabase(
       path,
-      version: 5,
+      version: 6,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
@@ -68,6 +68,15 @@ class ChatDatabase {
           )
         ''');
 
+        await db.execute('''
+          CREATE TABLE memories (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            fact TEXT NOT NULL,
+            category TEXT NOT NULL DEFAULT 'general',
+            created_at INTEGER NOT NULL
+          )
+        ''');
+
         await db.execute(
           'CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id, created_at)',
         );
@@ -79,6 +88,9 @@ class ChatDatabase {
         );
         await db.execute(
           'CREATE INDEX IF NOT EXISTS idx_documents_created ON documents(created_at DESC)',
+        );
+        await db.execute(
+          'CREATE INDEX IF NOT EXISTS idx_memories_created ON memories(created_at DESC)',
         );
       },
       onUpgrade: (db, oldVersion, newVersion) async {
@@ -123,6 +135,19 @@ class ChatDatabase {
         if (oldVersion < 5) {
           await db.execute(
             'ALTER TABLE conversations ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0',
+          );
+        }
+        if (oldVersion < 6) {
+          await db.execute('''
+            CREATE TABLE IF NOT EXISTS memories (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              fact TEXT NOT NULL,
+              category TEXT NOT NULL DEFAULT 'general',
+              created_at INTEGER NOT NULL
+            )
+          ''');
+          await db.execute(
+            'CREATE INDEX IF NOT EXISTS idx_memories_created ON memories(created_at DESC)',
           );
         }
       },
@@ -366,5 +391,38 @@ class ChatDatabase {
   Future<void> deleteDocumentRecord(String id) async {
     final db = await database;
     await db.delete('documents', where: 'id = ?', whereArgs: [id]);
+  }
+
+  // ------------------ Personal Memory Methods (v2.0) ------------------
+
+  Future<int> saveMemory(String fact, {String category = 'general'}) async {
+    final clean = fact.trim();
+    if (clean.isEmpty) return -1;
+    final db = await database;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return db.insert('memories', {
+      'fact': clean,
+      'category': category,
+      'created_at': now,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getMemories({int? limit}) async {
+    final db = await database;
+    return db.query(
+      'memories',
+      orderBy: 'created_at DESC, id DESC',
+      limit: limit,
+    );
+  }
+
+  Future<void> deleteMemory(int id) async {
+    final db = await database;
+    await db.delete('memories', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> clearAllMemories() async {
+    final db = await database;
+    await db.delete('memories');
   }
 }

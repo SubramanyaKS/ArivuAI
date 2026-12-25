@@ -1,4 +1,4 @@
-%% Arivu AI (v1.3.0) — Verified System Architecture Flow
+%% Arivu AI (v2.0) — Verified System Architecture Flow
 flowchart TD
 
 subgraph group_experience["App Experience & Navigation"]
@@ -7,13 +7,14 @@ subgraph group_experience["App Experience & Navigation"]
   node_settings_screen["Settings Screen<br/>[settings_screen.dart]"]
   node_benchmark_screen["Benchmark Diagnostics<br/>[benchmark_screen.dart]"]
   node_manage_models["Manage Models<br/>[manage_models_screen.dart]"]
+  node_memory_manager["Personal Memory Manager<br/>[memory_manager_screen.dart]"]
   node_theme_provider["Theme Provider<br/>[theme_provider.dart]"]
 end
 
 subgraph group_chat_intelligence["Chat & Inference Core"]
   node_chat_screen["Chat Screen<br/>[chat_screen.dart]"]
   node_local_ai_service["Local AI Service<br/>(Mutex Lock & Streaming)<br/>[local_ai_service.dart]"]
-  node_chat_database[("SQLite Database v5<br/>(Chats, Reminders, Docs)<br/>[chat_database.dart]")]
+  node_chat_database[("SQLite Database v6<br/>(Chats, Reminders, Docs, Memories)<br/>[chat_database.dart]")]
   node_chat_export_service["Chat Export Service<br/>[chat_export_service.dart]"]
   node_persona_routing["AI Personas & Auto-Router<br/>[ai_persona.dart]"]
   node_markdown_rendering["Markdown & Code Blocks<br/>[markdown_code_builder.dart]"]
@@ -21,10 +22,12 @@ end
 
 subgraph group_voice_documents["Voice & Document Intelligence"]
   node_voice_assistant["Voice Assistant<br/>[voice_assistant_screen.dart]"]
-  node_voice_config["Voice & Visualizer Config<br/>[voice_config.dart]"]
+  node_voice_config["Voice, Language & STT Config<br/>[voice_config.dart]"]
+  node_whisper_stt["Offline Whisper STT<br/>(whisper.cpp + PCM16)<br/>[whisper_stt_service.dart]"]
   node_document_intelligence["Document Intelligence Hub<br/>(Knowledge Shelf)<br/>[document_intelligence_screen.dart]"]
   node_document_workspace["Document Workspace<br/>(Single & Multi-Doc RAG)<br/>[document_workspace_screen.dart]"]
-  node_document_service["Document Service<br/>(Isolate PDF + BM25)<br/>[document_service.dart]"]
+  node_document_service["Document Service<br/>(Isolate PDF + Hybrid RAG v3)<br/>[document_service.dart]"]
+  node_ocr_service["Offline OCR Service<br/>(ML Kit Camera/Gallery OCR)<br/>[ocr_service.dart]"]
 end
 
 subgraph group_device_tools["Two-Tier Hybrid Device Tools"]
@@ -38,7 +41,8 @@ subgraph group_model_management["Model Management & Native Runtime"]
   node_model_setup["Model Setup Screen<br/>[model_setup_screen.dart]"]
   node_model_catalog["Model Catalog<br/>[model_catalog.dart]"]
   node_inference_config["Inference Configuration<br/>[inference_config.dart]"]
-  node_llama_engine["llamadart / llama.cpp<br/>(On-Device GGUF Engine)"]
+  node_keep_alive["Foreground Keep-Alive<br/>[keep_alive_service.dart]"]
+  node_llama_engine["llamadart / llama.cpp<br/>(On-Device GGUF + GPU Offload + Vision mmproj)"]
 end
 
 node_user(("Phone User"))
@@ -65,6 +69,7 @@ node_chat_screen -->|"loads, pins & persists chats"| node_chat_database
 node_chat_screen -->|"exports & shares"| node_chat_export_service
 node_chat_screen -->|"renders markdown"| node_markdown_rendering
 node_chat_screen -->|"quick ad-hoc RAG"| node_document_service
+node_chat_screen -->|"photo OCR fallback"| node_ocr_service
 node_chat_screen -->|"dispatches tool intent"| node_tool_registry
 node_chat_screen -->|"reads TTS settings"| node_voice_config
 node_chat_screen -.->|"opens settings"| node_settings_screen
@@ -73,11 +78,14 @@ node_chat_screen -.->|"opens settings"| node_settings_screen
 node_voice_assistant -->|"sends speech prompt"| node_local_ai_service
 node_voice_assistant -->|"dispatches tool intent"| node_tool_registry
 node_voice_assistant -->|"applies TTS & orb theme"| node_voice_config
-node_voice_assistant -->|"STT & streaming TTS"| node_android_system
+node_voice_assistant -->|"air-gapped Whisper STT"| node_whisper_stt
+node_voice_assistant -->|"System STT & streaming TTS"| node_android_system
 node_voice_assistant -.->|"opens settings"| node_settings_screen
 
 %% Document Intelligence Flow
 node_document_intelligence -->|"imports & loads library"| node_document_service
+node_document_intelligence -->|"scans photos & receipts"| node_ocr_service
+node_ocr_service -->|"chunks & persists OCR"| node_document_service
 node_document_intelligence -.->|"opens 1 or 2+ docs"| node_document_workspace
 node_document_workspace -->|"BM25 retrieval & prompts"| node_document_service
 node_document_workspace -->|"grounded streaming RAG"| node_local_ai_service
@@ -94,6 +102,8 @@ node_device_tools -.->|"persists reminders"| node_chat_database
 %% Native Inference & Model Downloads
 node_local_ai_service -->|"HTTP Range download"| node_hugging_face
 node_local_ai_service -->|"runs GGUF inference"| node_llama_engine
+node_local_ai_service -->|"protects long tasks"| node_keep_alive
+node_keep_alive -->|"starts foreground service"| node_android_system
 node_local_ai_service -.->|"applies params"| node_inference_config
 node_local_ai_service -.->|"persists voice prefs"| node_voice_config
 
@@ -103,6 +113,8 @@ node_settings_screen -->|"updates threads / ctx / temp"| node_inference_config
 node_settings_screen -->|"updates TTS & visualizer"| node_voice_config
 node_settings_screen -.->|"opens diagnostics"| node_benchmark_screen
 node_settings_screen -.->|"opens model manager"| node_manage_models
+node_settings_screen -.->|"opens memory manager"| node_memory_manager
+node_memory_manager -->|"manages saved facts"| node_chat_database
 node_manage_models -->|"lists catalog"| node_model_catalog
 node_manage_models -->|"hot-swaps / deletes models"| node_local_ai_service
 node_benchmark_screen -->|"measures tok/s & TTFT"| node_local_ai_service
@@ -113,6 +125,7 @@ click node_home_screen "https://github.com/subramanyaks/arivuai/blob/main/lib/fe
 click node_settings_screen "https://github.com/subramanyaks/arivuai/blob/main/lib/features/settings/presentation/settings_screen.dart"
 click node_benchmark_screen "https://github.com/subramanyaks/arivuai/blob/main/lib/features/settings/presentation/benchmark_screen.dart"
 click node_manage_models "https://github.com/subramanyaks/arivuai/blob/main/lib/features/settings/presentation/manage_models_screen.dart"
+click node_memory_manager "https://github.com/subramanyaks/arivuai/blob/main/lib/features/settings/presentation/memory_manager_screen.dart"
 click node_theme_provider "https://github.com/subramanyaks/arivuai/blob/main/lib/provider/theme_provider.dart"
 click node_chat_screen "https://github.com/subramanyaks/arivuai/blob/main/lib/features/chat/presentation/chat_screen.dart"
 click node_local_ai_service "https://github.com/subramanyaks/arivuai/blob/main/lib/features/chat/service/local_ai_service.dart"
@@ -122,9 +135,11 @@ click node_persona_routing "https://github.com/subramanyaks/arivuai/blob/main/li
 click node_markdown_rendering "https://github.com/subramanyaks/arivuai/blob/main/lib/features/chat/widgets/markdown_code_builder.dart"
 click node_voice_assistant "https://github.com/subramanyaks/arivuai/blob/main/lib/features/assistant/presentation/voice_assistant_screen.dart"
 click node_voice_config "https://github.com/subramanyaks/arivuai/blob/main/lib/features/assistant/models/voice_config.dart"
+click node_whisper_stt "https://github.com/subramanyaks/arivuai/blob/main/lib/features/assistant/service/whisper_stt_service.dart"
 click node_document_workspace "https://github.com/subramanyaks/arivuai/blob/main/lib/features/document/presentation/document_workspace_screen.dart"
 click node_document_intelligence "https://github.com/subramanyaks/arivuai/blob/main/lib/features/document/presentation/document_intelligence_screen.dart"
 click node_document_service "https://github.com/subramanyaks/arivuai/blob/main/lib/features/document/service/document_service.dart"
+click node_ocr_service "https://github.com/subramanyaks/arivuai/blob/main/lib/features/document/service/ocr_service.dart"
 click node_tool_registry "https://github.com/subramanyaks/arivuai/blob/main/lib/tools/tool_registry.dart"
 click node_nlp_normalizer "https://github.com/subramanyaks/arivuai/blob/main/lib/tools/nlp_normalizer.dart"
 click node_tool_call_parser "https://github.com/subramanyaks/arivuai/blob/main/lib/tools/tool_call_parser.dart"
@@ -132,14 +147,15 @@ click node_device_tools "https://github.com/subramanyaks/arivuai/blob/main/lib/t
 click node_model_setup "https://github.com/subramanyaks/arivuai/blob/main/lib/features/model/presentation/model_setup_screen.dart"
 click node_model_catalog "https://github.com/subramanyaks/arivuai/blob/main/lib/features/model/models/model_catalog.dart"
 click node_inference_config "https://github.com/subramanyaks/arivuai/blob/main/lib/features/model/models/inference_config.dart"
+click node_keep_alive "https://github.com/subramanyaks/arivuai/blob/main/lib/features/chat/service/keep_alive_service.dart"
 
 classDef toneBlue fill:#dbeafe,stroke:#2563eb,stroke-width:1.5px,color:#172554
 classDef toneAmber fill:#fef3c7,stroke:#d97706,stroke-width:1.5px,color:#78350f
 classDef toneMint fill:#dcfce7,stroke:#16a34a,stroke-width:1.5px,color:#14532d
 classDef toneRose fill:#ffe4e6,stroke:#e11d48,stroke-width:1.5px,color:#881337
 classDef toneIndigo fill:#e0e7ff,stroke:#4f46e5,stroke-width:1.5px,color:#312e81
-class node_app_shell,node_home_screen,node_settings_screen,node_benchmark_screen,node_manage_models,node_theme_provider,node_user toneBlue
+class node_app_shell,node_home_screen,node_settings_screen,node_benchmark_screen,node_manage_models,node_memory_manager,node_theme_provider,node_user toneBlue
 class node_chat_screen,node_local_ai_service,node_chat_database,node_chat_export_service,node_persona_routing,node_markdown_rendering toneAmber
-class node_voice_assistant,node_voice_config,node_document_workspace,node_document_intelligence,node_document_service toneMint
+class node_voice_assistant,node_voice_config,node_whisper_stt,node_document_workspace,node_document_intelligence,node_document_service,node_ocr_service toneMint
 class node_tool_registry,node_nlp_normalizer,node_tool_call_parser,node_device_tools toneRose
-class node_model_setup,node_model_catalog,node_inference_config,node_llama_engine,node_hugging_face,node_android_system toneIndigo
+class node_model_setup,node_model_catalog,node_inference_config,node_keep_alive,node_llama_engine,node_hugging_face,node_android_system toneIndigo

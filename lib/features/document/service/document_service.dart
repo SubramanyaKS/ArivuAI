@@ -188,17 +188,76 @@ class DocumentService {
     'your', 'yours', 'yourself', 'yourselves'
   };
 
-  /// Tokenizes a string into lower-case alphanumeric keyword tokens.
+  /// Offline conceptual synonym clusters for Hybrid Semantic RAG v3.
+  /// Enables conceptual matching (e.g. "quit early" <-> "termination notice").
+  static const List<Set<String>> _conceptClusters = [
+    {'quit', 'leav', 'cancel', 'resign', 'terminat', 'notic', 'exit', 'end', 'dismiss', 'fire'},
+    {'cost', 'pric', 'fee', 'pay', 'payment', 'salari', 'charg', 'bill', 'invoic', 'total', 'amount', 'expens', 'budget'},
+    {'deadlin', 'due', 'date', 'schedul', 'timelin', 'expir', 'durat', 'period', 'valid', 'renew'},
+    {'rul', 'polici', 'guidelin', 'requir', 'oblig', 'claus', 'term', 'complianc', 'regul'},
+    {'problem', 'issu', 'bug', 'error', 'failur', 'crash', 'fix', 'troubleshoot', 'solut', 'defect'},
+    {'benefit', 'advantag', 'perk', 'bonu', 'reward', 'compens', 'coverag', 'insur', 'leav'},
+    {'risk', 'penalti', 'fine', 'liabil', 'warn', 'danger', 'breach', 'consequ'},
+    {'remot', 'wfh', 'hybrid', 'offic', 'commut', 'workplac', 'locat'},
+    {'contact', 'email', 'phone', 'address', 'support', 'helpdesk', 'reach'},
+  ];
+
+  /// Lightweight morphological stemmer normalizing common English inflections.
+  static String stemToken(String token) {
+    var w = token.toLowerCase();
+    if (w.length <= 3) return w;
+    if (w.endsWith('ies') && w.length > 4) {
+      w = '${w.substring(0, w.length - 3)}i';
+    } else if (w.endsWith('ing') && w.length > 5) {
+      w = w.substring(0, w.length - 3);
+    } else if (w.endsWith('tion') && w.length > 6) {
+      w = w.substring(0, w.length - 3);
+    } else if (w.endsWith('ment') && w.length > 6) {
+      w = w.substring(0, w.length - 4);
+    } else if (w.endsWith('ed') && w.length > 4) {
+      w = w.substring(0, w.length - 2);
+    } else if (w.endsWith('es') && w.length > 4) {
+      w = w.substring(0, w.length - 2);
+    } else if (w.endsWith('s') && !w.endsWith('ss') && w.length > 3) {
+      w = w.substring(0, w.length - 1);
+    } else if (w.endsWith('y') && w.length > 4) {
+      w = '${w.substring(0, w.length - 1)}i';
+    } else if (w.endsWith('e') && w.length > 4) {
+      w = w.substring(0, w.length - 1);
+    }
+    return w;
+  }
+
+  /// Expands stemmed query tokens with weighted conceptual synonyms (v3 Hybrid RAG).
+  /// Primary stemmed tokens get weight `1.0`; expanded synonyms get weight `0.45`.
+  static Map<String, double> expandQueryConcepts(List<String> stemmedTokens) {
+    final weighted = <String, double>{};
+    for (final token in stemmedTokens) {
+      weighted[token] = 1.0;
+      for (final cluster in _conceptClusters) {
+        if (cluster.contains(token)) {
+          for (final synonym in cluster) {
+            weighted.putIfAbsent(synonym, () => 0.45);
+          }
+        }
+      }
+    }
+    return weighted;
+  }
+
+  /// Tokenizes and stems a string into lower-case alphanumeric keyword tokens.
   List<String> _tokenize(String text) {
     return text
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
         .split(RegExp(r'\s+'))
         .where((t) => t.length > 1 && !_stopWords.contains(t))
+        .map(stemToken)
         .toList();
   }
 
-  /// High-speed on-device BM25 / TF-IDF relevance retriever.
+  /// High-speed on-device Hybrid Semantic RAG v3 retriever (BM25 + Stemming +
+  /// Conceptual Synonym Expansion + Query Coverage Bonus).
   /// Ranks chunks against the user's query and returns the top [maxChunks].
   List<DocumentChunk> retrieveRelevantChunks(
     String query,
@@ -214,6 +273,9 @@ class DocumentService {
     if (queryTokens.isEmpty) {
       return chunks.take(maxChunks).toList();
     }
+
+    final weightedQuery = expandQueryConcepts(queryTokens);
+    final primarySet = queryTokens.toSet();
 
     final totalChunks = chunks.length;
     final chunkTokenMaps = <Map<String, int>>[];
@@ -237,7 +299,7 @@ class DocumentService {
     for (final map in chunkTokenMaps) {
       totalTokens += map.values.fold(0, (a, b) => a + b);
     }
-    final avgDocLen = totalTokens / totalChunks;
+    final avgDocLen = totalTokens == 0 ? 1.0 : totalTokens / totalChunks;
 
     // BM25 parameters
     const k1 = 1.2;
@@ -251,18 +313,33 @@ class DocumentService {
       final docLen = freqMap.values.fold(0, (a, b) => a + b);
 
       double score = 0.0;
+      int matchedPrimary = 0;
 
-      for (final qToken in queryTokens) {
+      for (final entry in weightedQuery.entries) {
+        final qToken = entry.key;
+        final weight = entry.value;
         final tf = freqMap[qToken] ?? 0;
         if (tf == 0) continue;
+
+        if (primarySet.contains(qToken)) {
+          matchedPrimary++;
+        }
 
         final df = docFrequency[qToken] ?? 1;
         // Inverse Document Frequency (IDF)
         final idf = math.log(1 + (totalChunks - df + 0.5) / (df + 0.5));
 
-        // BM25 Term Weight
-        final termScore = idf * (tf * (k1 + 1)) / (tf + k1 * (1 - b + b * (docLen / avgDocLen)));
+        // Weighted BM25 Term Score
+        final termScore = weight *
+            idf *
+            (tf * (k1 + 1)) /
+            (tf + k1 * (1 - b + b * (docLen / avgDocLen)));
         score += termScore;
+      }
+
+      // Query coverage bonus: rewards chunks addressing multiple distinct query concepts
+      if (primarySet.isNotEmpty && matchedPrimary > 0) {
+        score += 1.5 * (matchedPrimary / primarySet.length);
       }
 
       // Bonus for exact query phrase match
@@ -450,6 +527,8 @@ class DocumentService {
 
     const k1 = 1.2;
     const b = 0.75;
+    final weightedQuery = expandQueryConcepts(queryTokens);
+    final primarySet = queryTokens.toSet();
     final scored = <MapEntry<SourcedDocumentChunk, double>>[];
 
     for (var i = 0; i < allSourced.length; i++) {
@@ -458,14 +537,23 @@ class DocumentService {
       final docLen = freqMap.values.fold(0, (a, b) => a + b);
 
       double score = 0.0;
-      for (final qToken in queryTokens) {
+      int matchedPrimary = 0;
+      for (final entry in weightedQuery.entries) {
+        final qToken = entry.key;
+        final weight = entry.value;
         final tf = freqMap[qToken] ?? 0;
         if (tf == 0) continue;
+        if (primarySet.contains(qToken)) matchedPrimary++;
         final df = docFrequency[qToken] ?? 1;
         final idf = math.log(1 + (totalChunks - df + 0.5) / (df + 0.5));
-        score += idf *
+        score += weight *
+            idf *
             (tf * (k1 + 1)) /
             (tf + k1 * (1 - b + b * (docLen / avgDocLen)));
+      }
+
+      if (primarySet.isNotEmpty && matchedPrimary > 0) {
+        score += 1.5 * (matchedPrimary / primarySet.length);
       }
 
       if (item.chunk.text.toLowerCase().contains(query.trim().toLowerCase())) {

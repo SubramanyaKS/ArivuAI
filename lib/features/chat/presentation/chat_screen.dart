@@ -1,10 +1,13 @@
+import 'dart:developer';
+import 'dart:io';
+import 'package:arivu_ai/tools/memory_tool.dart';
 import 'package:arivu_ai/tools/tool_registry.dart';
 import 'package:arivu_ai/features/chat/service/chat_utils.dart';
-import 'dart:developer';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:arivu_ai/features/chat/models/ai_persona.dart';
 import 'package:arivu_ai/features/chat/models/chat_message.dart';
 import 'package:arivu_ai/features/chat/service/chat_database.dart';
@@ -17,6 +20,7 @@ import 'package:arivu_ai/features/chat/service/chat_export_service.dart';
 import 'package:arivu_ai/features/chat/widgets/markdown_code_builder.dart';
 import 'package:arivu_ai/features/document/models/attached_document.dart';
 import 'package:arivu_ai/features/document/service/document_service.dart';
+import 'package:arivu_ai/features/document/service/ocr_service.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.aiService});
@@ -38,6 +42,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final FlutterTts _flutterTts = FlutterTts();
   int? _currentConversationId;
   AttachedDocument? _attachedDocument;
+  String? _attachedImagePath;
   bool _isExtractingDocument = false;
   final ScrollController _scrollController = ScrollController();
   bool _isCancelled = false;
@@ -623,19 +628,125 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
+  Future<void> _pickChatImage() async {
+    if (_isThinking) return;
+
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final supportsVision = widget.aiService.activeModel.supportsVision;
+
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white24 : Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              Text(
+                supportsVision
+                    ? 'Attach Photo (On-Device Vision)'
+                    : 'Attach Photo (Offline OCR)',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                supportsVision
+                    ? 'Analyzed 100% locally by ${widget.aiService.activeModel.name}.'
+                    : 'Text will be extracted offline via ML Kit. Switch to SmolVLM Vision in Manage Models for full visual scene analysis.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(Icons.camera_alt_rounded, color: Color(0xFF4F46E5)),
+                title: const Text('Take Photo'),
+                subtitle: const Text('Capture directly with camera'),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded, color: Color(0xFF10B981)),
+                title: const Text('Choose from Gallery'),
+                subtitle: const Text('Pick a photo or screenshot'),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (source == null || !mounted) return;
+
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 88,
+        maxWidth: 1280,
+      );
+      if (picked != null && mounted) {
+        setState(() {
+          _attachedImagePath = picked.path;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not pick photo: $e'),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _sendMessage() async {
-    final prompt = _controller.text.trim();
+    final rawPrompt = _controller.text.trim();
+    final imageToUse = _attachedImagePath;
+    final prompt = rawPrompt.isEmpty && imageToUse != null
+        ? 'Describe this image in detail.'
+        : rawPrompt;
 
     if (prompt.isEmpty || !_modelReady || !_isHistoryReady || _isThinking) {
       return;
     }
 
     final docToUse = _attachedDocument;
-    final savedPrompt = docToUse != null ? '📄 ${docToUse.name}\n\n$prompt' : prompt;
+    final prefixParts = <String>[];
+    if (docToUse != null) prefixParts.add('📄 ${docToUse.name}');
+    if (imageToUse != null) prefixParts.add('🖼️ [Photo attached]');
+    final savedPrompt = prefixParts.isNotEmpty
+        ? '${prefixParts.join(' • ')}\n\n$prompt'
+        : prompt;
 
     setState(() {
       _isThinking = true;
       _hasResponseStarted = false;
+      _attachedImagePath = null;
     });
 
     final createdAt = DateTime.now();
@@ -703,6 +814,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       userMessage: userMessage,
       conversationId: savedConversationId,
       docToUse: docToUse,
+      imagePath: imageToUse,
     );
   }
 
@@ -711,32 +823,35 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     required ChatMessage userMessage,
     required int conversationId,
     AttachedDocument? docToUse,
+    String? imagePath,
   }) async {
     if (!mounted) return;
 
     // Dispatch through Central Tool Registry (Two-Tier Hybrid Pipeline)
-    final toolResult = await ToolRegistry.dispatch(
-      prompt,
-      aiService: widget.aiService,
-    );
-    if (toolResult.handled && toolResult.reply != null) {
-      final replyMsg = ChatMessage(
-        conversationId: conversationId,
-        role: 'assistant',
-        content: toolResult.reply!,
-        createdAt: DateTime.now(),
+    if (imagePath == null) {
+      final toolResult = await ToolRegistry.dispatch(
+        prompt,
+        aiService: widget.aiService,
       );
-      await _chatDatabase.saveMessage(replyMsg);
-      if (!mounted) return;
-      setState(() {
-        _messages.add(replyMsg);
-        _isThinking = false;
-      });
-      _scrollToBottom(force: true);
-      try {
-        await _refreshConversations();
-      } catch (_) {}
-      return;
+      if (toolResult.handled && toolResult.reply != null) {
+        final replyMsg = ChatMessage(
+          conversationId: conversationId,
+          role: 'assistant',
+          content: toolResult.reply!,
+          createdAt: DateTime.now(),
+        );
+        await _chatDatabase.saveMessage(replyMsg);
+        if (!mounted) return;
+        setState(() {
+          _messages.add(replyMsg);
+          _isThinking = false;
+        });
+        _scrollToBottom(force: true);
+        try {
+          await _refreshConversations();
+        } catch (_) {}
+        return;
+      }
     }
 
     final assistantCreatedAt = DateTime.now();
@@ -757,6 +872,30 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       );
     }
 
+    // If a photo is attached on a text-only model, extract text offline via ML Kit OCR
+    String ocrImageBlock = '';
+    final useNativeVision =
+        imagePath != null && widget.aiService.activeModel.supportsVision;
+    if (imagePath != null && !useNativeVision) {
+      try {
+        final rawOcr =
+            await OcrService.instance.extractTextFromImagePath(imagePath);
+        final cleanedOcr = OcrService.normalizeOcrText(rawOcr);
+        if (cleanedOcr.isNotEmpty) {
+          ocrImageBlock =
+              '\n\n[ATTACHED PHOTO - OFFLINE OCR TEXT]\n$cleanedOcr\n[END PHOTO OCR TEXT]\n'
+              'Use the extracted text from the user\'s photo above to answer accurately.';
+        } else {
+          ocrImageBlock =
+              '\n\n[ATTACHED PHOTO NOTICE]\nThe user attached a photo, but no readable text was detected via offline OCR and the active model (${widget.aiService.activeModel.name}) is text-only. '
+              'Briefly let the user know they can switch to SmolVLM 500M Vision in Settings -> Manage AI Models for full visual scene understanding.';
+        }
+      } catch (_) {
+        ocrImageBlock =
+            '\n\n[ATTACHED PHOTO NOTICE]\nCould not run offline OCR on the attached photo. Mention that SmolVLM 500M Vision can be enabled in Manage AI Models for native image understanding.';
+      }
+    }
+
     // Resolve active AI Persona (or Auto-Route to specialist in <1ms)
     final selectedPersona = widget.aiService.activePersona;
     final effectivePersona = PersonaRouter.resolvePersonaForPrompt(
@@ -771,8 +910,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _delegatedPersonas[assistantMessageIndex] = effectivePersona;
     }
 
-    final effectiveSystemPrompt =
-        ragSystemPrompt ?? effectivePersona.systemPrompt;
+    String memoryBlock = '';
+    if (ragSystemPrompt == null && widget.aiService.memoryEnabled) {
+      try {
+        final savedMemories = await _chatDatabase.getMemories(limit: 10);
+        memoryBlock = MemoryTool.buildMemoryPromptBlock(savedMemories);
+      } catch (_) {}
+    }
+
+    final languageInstruction =
+        widget.aiService.voiceConfig.language.systemInstruction;
+
+    final effectiveSystemPrompt = ragSystemPrompt != null
+        ? '$ragSystemPrompt$ocrImageBlock$languageInstruction'
+        : '${effectivePersona.systemPrompt}$memoryBlock$ocrImageBlock$languageInstruction';
 
     // Dynamically align conversation history budget with active contextSize
     final config = widget.aiService.inferenceConfig;
@@ -801,6 +952,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         systemPrompt: effectiveSystemPrompt,
         temperature:
             ragSystemPrompt == null ? effectivePersona.recommendedTemperature : null,
+        imagePath: useNativeVision ? imagePath : null,
       )) {
         if (_isCancelled) break;
         responseBuffer.write(chunk);
@@ -1065,23 +1217,68 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         'Please try asking again or starting a new chat.';
   }
 
+  bool _preferOnDeviceStt = true;
+  bool _isRetryingStt = false;
+  DateTime? _listenStartedAt;
+
   void _listen() async {
     if (!isListen) {
-      bool available = await _speech.initialize(
-        onStatus: (val) => log('onStatus: $val'),
-        onError: (val) => log('onError: $val'),
-      );
+      final available = _speech.isAvailable
+          ? true
+          : await _speech.initialize(
+              onStatus: (val) {
+                log('onStatus: $val');
+                if (!mounted || _isRetryingStt) return;
+                if (val == 'done') {
+                  if (isListen) {
+                    setState(() => isListen = false);
+                  }
+                }
+              },
+              onError: (val) {
+                log('onError: $val');
+                if (!mounted) return;
+                final elapsedMs = _listenStartedAt == null
+                    ? 9999
+                    : DateTime.now()
+                        .difference(_listenStartedAt!)
+                        .inMilliseconds;
+                final msg = val.errorMsg.toLowerCase();
+                final isOfflinePackRejection = _preferOnDeviceStt &&
+                    !_isRetryingStt &&
+                    elapsedMs < 3500 &&
+                    (msg.contains('language') ||
+                        msg.contains('network') ||
+                        msg.contains('client') ||
+                        msg.contains('unavailable'));
+
+                if (isOfflinePackRejection) {
+                  _preferOnDeviceStt = false;
+                  _isRetryingStt = true;
+                  setState(() => isListen = true);
+                  Future.delayed(const Duration(milliseconds: 300), () {
+                    if (!mounted || !isListen) {
+                      _isRetryingStt = false;
+                      return;
+                    }
+                    _startChatSpeechListen(
+                      onDevice: false,
+                      useExplicitLocale: false,
+                    );
+                  });
+                  return;
+                }
+
+                setState(() => isListen = false);
+              },
+            );
       debugPrint('Speech recognition available: $available');
       if (available) {
+        if (!mounted) return;
         setState(() => isListen = true);
-        _speech.listen(
-          listenOptions: stt.SpeechListenOptions(
-            onDevice: true,
-            partialResults: true,
-          ),
-          onResult: (val) => setState(() {
-            _controller.text = val.recognizedWords;
-          }),
+        await _startChatSpeechListen(
+          onDevice: _preferOnDeviceStt,
+          useExplicitLocale: true,
         );
       } else {
         if (!mounted) return;
@@ -1095,9 +1292,42 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         );
       }
     } else {
+      _isRetryingStt = false;
       setState(() => isListen = false);
-      _speech.stop();
+      await _speech.stop();
     }
+  }
+
+  Future<void> _startChatSpeechListen({
+    required bool onDevice,
+    required bool useExplicitLocale,
+  }) async {
+    _listenStartedAt = DateTime.now();
+    _isRetryingStt = false;
+    final localeId = useExplicitLocale
+        ? widget.aiService.voiceConfig.language.code.replaceAll('-', '_')
+        : null;
+
+    await _speech.listen(
+      listenOptions: stt.SpeechListenOptions(
+        localeId: localeId,
+        listenFor: const Duration(seconds: 30),
+        pauseFor: const Duration(seconds: 4),
+        onDevice: onDevice,
+        partialResults: true,
+        cancelOnError: false,
+        listenMode: stt.ListenMode.dictation,
+      ),
+      onResult: (val) {
+        if (!mounted) return;
+        setState(() {
+          _controller.text = val.recognizedWords;
+        });
+        if (val.finalResult) {
+          setState(() => isListen = false);
+        }
+      },
+    );
   }
 
   Future<void> _speak(String content) async {
@@ -1973,15 +2203,109 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       ),
                     ),
                   ],
+                  // Active Attached Photo Preview Chip (Vision / Offline OCR)
+                  if (_attachedImagePath != null) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: (widget.aiService.activeModel.supportsVision
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFF6366F1))
+                              .withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.file(
+                              File(_attachedImagePath!),
+                              width: 44,
+                              height: 44,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const Icon(
+                                Icons.image_rounded,
+                                size: 32,
+                                color: Color(0xFF10B981),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      widget.aiService.activeModel.supportsVision
+                                          ? Icons.visibility_rounded
+                                          : Icons.document_scanner_rounded,
+                                      size: 14,
+                                      color: widget.aiService.activeModel.supportsVision
+                                          ? const Color(0xFF10B981)
+                                          : const Color(0xFF6366F1),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      widget.aiService.activeModel.supportsVision
+                                          ? 'On-Device Vision Ready'
+                                          : 'Offline OCR Photo Mode',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  widget.aiService.activeModel.supportsVision
+                                      ? 'Full multimodal analysis via ${widget.aiService.activeModel.name}'
+                                      : 'Extracts text offline • Switch to SmolVLM Vision for scene analysis',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(),
+                            tooltip: 'Remove photo',
+                            onPressed: () =>
+                                setState(() => _attachedImagePath = null),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       // Paperclip Attachment Button
                       Container(
                         height: 48,
-                        margin: const EdgeInsets.only(right: 6),
+                        margin: const EdgeInsets.only(right: 2),
                         child: IconButton(
                           tooltip: 'Attach local document (PDF, TXT, MD)',
+                          visualDensity: VisualDensity.compact,
                           icon: _isExtractingDocument
                               ? const SizedBox(
                                   width: 20,
@@ -1997,6 +2321,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                           : const Color(0xFF64748B)),
                                 ),
                           onPressed: _isThinking ? null : _pickDocument,
+                        ),
+                      ),
+                      // Photo / Vision Attachment Button
+                      Container(
+                        height: 48,
+                        margin: const EdgeInsets.only(right: 4),
+                        child: IconButton(
+                          tooltip: 'Attach photo (Vision / Offline OCR)',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            Icons.image_outlined,
+                            color: _attachedImagePath != null
+                                ? const Color(0xFF10B981)
+                                : (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
+                          ),
+                          onPressed: _isThinking ? null : _pickChatImage,
                         ),
                       ),
                       Expanded(
@@ -2021,9 +2363,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               color: isDark ? Colors.white : const Color(0xFF1E293B),
                             ),
                             decoration: InputDecoration(
-                              hintText: _attachedDocument != null
-                                  ? 'Ask about ${_attachedDocument!.name}...'
-                                  : 'Message Arivu AI...',
+                              hintText: _attachedImagePath != null
+                                  ? 'Ask about this photo...'
+                                  : (_attachedDocument != null
+                                      ? 'Ask about ${_attachedDocument!.name}...'
+                                      : 'Message Arivu AI...'),
                               hintStyle: TextStyle(
                                 color: isDark
                                     ? const Color(0xFF64748B)

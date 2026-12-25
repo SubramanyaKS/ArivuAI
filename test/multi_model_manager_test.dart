@@ -44,7 +44,7 @@ void main() {
 
   group('ModelCatalog & ModelSpec Tests', () {
     test('ModelCatalog contains all verified mobile models', () {
-      expect(ModelCatalog.allModels.length, 5);
+      expect(ModelCatalog.allModels.length, 8);
       expect(ModelCatalog.defaultModel.id, 'qwen3-0.6b-q8_0');
 
       final ids = ModelCatalog.allModels.map((m) => m.id).toList();
@@ -53,6 +53,9 @@ void main() {
       expect(ids, contains('qwen2.5-0.5b'));
       expect(ids, contains('qwen2.5-1.5b-q4'));
       expect(ids, contains('smollm2-1.7b-q4'));
+      expect(ids, contains('qwen3-1.7b-q4'));
+      expect(ids, contains('qwen2.5-coder-1.5b-q4'));
+      expect(ids, contains('smolvlm-500m-vision'));
     });
 
     test('ModelSpec sizeFormatted produces clean human-readable units', () {

@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:arivu_ai/features/assistant/models/voice_config.dart';
+import 'package:arivu_ai/features/assistant/service/whisper_stt_service.dart';
 import 'package:arivu_ai/features/chat/service/chat_database.dart';
 import 'package:arivu_ai/features/chat/service/local_ai_service.dart';
 import 'package:arivu_ai/features/model/models/inference_config.dart';
 import 'package:arivu_ai/features/settings/presentation/benchmark_screen.dart';
 import 'package:arivu_ai/features/settings/presentation/manage_models_screen.dart';
+import 'package:arivu_ai/features/settings/presentation/memory_manager_screen.dart';
 import 'package:arivu_ai/provider/theme_provider.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -25,6 +27,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   final FlutterTts _previewTts = FlutterTts();
   List<Map<String, String>> _availableVoices = [];
   bool _isPreviewingVoice = false;
+  bool _isWhisperDownloaded = false;
+  bool _isDownloadingWhisper = false;
 
   @override
   void initState() {
@@ -32,6 +36,56 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     _aiService = widget.aiService ?? LocalAiService.instance;
     _aiService.addListener(_onServiceChanged);
     _loadVoices();
+    _checkWhisperStatus();
+  }
+
+  Future<void> _checkWhisperStatus() async {
+    final ready = await WhisperSttService.instance.isModelDownloaded();
+    if (mounted) {
+      setState(() => _isWhisperDownloaded = ready);
+    }
+  }
+
+  Future<void> _downloadWhisperModel() async {
+    if (_isDownloadingWhisper) return;
+    setState(() => _isDownloadingWhisper = true);
+    try {
+      await WhisperSttService.instance.downloadModel();
+      await _checkWhisperStatus();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Offline Whisper STT model downloaded & verified!'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Could not download Whisper model: $e'),
+            backgroundColor: const Color(0xFFEF4444),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isDownloadingWhisper = false);
+      }
+    }
+  }
+
+  Future<void> _deleteWhisperModel() async {
+    await WhisperSttService.instance.deleteModel();
+    await _checkWhisperStatus();
+    if (_aiService.voiceConfig.sttEngine == SttEngine.embeddedWhisper) {
+      await _aiService.updateVoiceConfig(
+        _aiService.voiceConfig.copyWith(sttEngine: SttEngine.systemOnDevice),
+      );
+    }
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadVoices() async {
@@ -387,6 +441,55 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       );
                     },
                   ),
+                  Divider(
+                    height: 1,
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                  // Navigation to Personal Memory Manager (v2.0)
+                  ListTile(
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                    leading: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF8B5CF6).withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.psychology_rounded,
+                        color: Color(0xFF8B5CF6),
+                      ),
+                    ),
+                    title: const Text(
+                      'Personal Memory',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    subtitle: Text(
+                      _aiService.memoryEnabled
+                          ? 'Active — View, add, or forget saved local facts'
+                          : 'Paused — Tap to manage saved local facts',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Color(0xFF94A3B8),
+                    ),
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              MemoryManagerScreen(aiService: _aiService),
+                        ),
+                      );
+                      if (mounted) setState(() {});
+                    },
+                  ),
                 ],
               ),
             ),
@@ -503,6 +606,105 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               onSelected: (_) async {
                                 await _aiService.updateInferenceConfig(
                                   inferenceConfig.copyWith(numberOfThreads: threads),
+                                );
+                                if (mounted) setState(() {});
+                              },
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  Divider(
+                    height: 1,
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : const Color(0xFFE2E8F0),
+                  ),
+
+                  // HARDWARE ACCELERATION (GPU OFFLOAD v2.0)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Hardware Backend',
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: (inferenceConfig.useGpuAcceleration
+                                        ? const Color(0xFF10B981)
+                                        : const Color(0xFF6366F1))
+                                    .withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                inferenceConfig.useGpuAcceleration
+                                    ? 'GPU Accelerated'
+                                    : 'CPU Only',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: inferenceConfig.useGpuAcceleration
+                                      ? const Color(0xFF10B981)
+                                      : const Color(0xFF6366F1),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Offload layers to mobile GPU (Vulkan/Metal) for faster tok/s. Automatically falls back to CPU if unsupported.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          children: [false, true].map((useGpu) {
+                            final isSelected =
+                                inferenceConfig.useGpuAcceleration == useGpu;
+                            return ChoiceChip(
+                              label: Text(
+                                useGpu ? 'GPU Accelerated' : 'CPU Only (Safe)',
+                              ),
+                              selected: isSelected,
+                              selectedColor: useGpu
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFF6366F1),
+                              labelStyle: TextStyle(
+                                color: isSelected
+                                    ? Colors.white
+                                    : (isDark
+                                        ? Colors.white70
+                                        : const Color(0xFF334155)),
+                                fontWeight: isSelected
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                              ),
+                              onSelected: (_) async {
+                                await _aiService.updateInferenceConfig(
+                                  inferenceConfig.copyWith(
+                                    useGpuAcceleration: useGpu,
+                                  ),
                                 );
                                 if (mounted) setState(() {});
                               },
@@ -1101,6 +1303,262 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 );
                               }).toList(),
                             ),
+                          ],
+                        ),
+                      ),
+                      Divider(
+                        height: 1,
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                      // PREFERRED LANGUAGE (MULTILINGUAL v2.0)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Preferred Language',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF0EA5E9)
+                                        .withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    voiceConfig.language.nativeLabel,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: Color(0xFF0EA5E9),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Sets response language, speech recognition locale, and TTS voice locale.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: AppLanguage.values.map((lang) {
+                                final isSelected = voiceConfig.language == lang;
+                                return ChoiceChip(
+                                  label: Text(lang.nativeLabel),
+                                  selected: isSelected,
+                                  selectedColor: const Color(0xFF0EA5E9),
+                                  labelStyle: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : (isDark
+                                            ? Colors.white70
+                                            : const Color(0xFF334155)),
+                                  ),
+                                  onSelected: (_) async {
+                                    await _aiService.updateVoiceConfig(
+                                      voiceConfig.copyWith(
+                                        language: lang,
+                                        clearVoice: true,
+                                      ),
+                                    );
+                                    if (mounted) setState(() {});
+                                  },
+                                );
+                              }).toList(),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(
+                        height: 1,
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                      // SPEECH RECOGNITION ENGINE (OFFLINE WHISPER v2.0)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Speech Recognition Engine',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: (voiceConfig.sttEngine ==
+                                                SttEngine.embeddedWhisper
+                                            ? const Color(0xFF10B981)
+                                            : const Color(0xFF6366F1))
+                                        .withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    voiceConfig.sttEngine.label,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                      color: voiceConfig.sttEngine ==
+                                              SttEngine.embeddedWhisper
+                                          ? const Color(0xFF10B981)
+                                          : const Color(0xFF6366F1),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              voiceConfig.sttEngine.description,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: SttEngine.values.map((engine) {
+                                final isSelected =
+                                    voiceConfig.sttEngine == engine;
+                                return ChoiceChip(
+                                  label: Text(engine.label),
+                                  selected: isSelected,
+                                  selectedColor:
+                                      engine == SttEngine.embeddedWhisper
+                                          ? const Color(0xFF10B981)
+                                          : const Color(0xFF6366F1),
+                                  labelStyle: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                    color: isSelected
+                                        ? Colors.white
+                                        : (isDark
+                                            ? Colors.white70
+                                            : const Color(0xFF334155)),
+                                  ),
+                                  onSelected: (_) async {
+                                    await _aiService.updateVoiceConfig(
+                                      voiceConfig.copyWith(sttEngine: engine),
+                                    );
+                                    if (mounted) setState(() {});
+                                  },
+                                );
+                              }).toList(),
+                            ),
+                            if (voiceConfig.sttEngine ==
+                                    SttEngine.embeddedWhisper ||
+                                _isWhisperDownloaded) ...[
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  if (_isWhisperDownloaded) ...[
+                                    const Icon(
+                                      Icons.verified_rounded,
+                                      size: 16,
+                                      color: Color(0xFF10B981),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        'Whisper Tiny Ready Offline (${WhisperSttService.instance.modelSizeLabel})',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: Color(0xFF10B981),
+                                        ),
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: _deleteWhisperModel,
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: const Color(0xFFEF4444),
+                                        visualDensity: VisualDensity.compact,
+                                      ),
+                                      child: const Text('Delete',
+                                          style: TextStyle(fontSize: 12)),
+                                    ),
+                                  ] else ...[
+                                    Expanded(
+                                      child: FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor:
+                                              const Color(0xFF10B981),
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 10,
+                                          ),
+                                        ),
+                                        onPressed: _isDownloadingWhisper
+                                            ? null
+                                            : _downloadWhisperModel,
+                                        icon: _isDownloadingWhisper
+                                            ? const SizedBox(
+                                                width: 14,
+                                                height: 14,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                  strokeWidth: 2,
+                                                  color: Colors.white,
+                                                ),
+                                              )
+                                            : const Icon(
+                                                Icons.download_rounded,
+                                                size: 16,
+                                              ),
+                                        label: Text(
+                                          _isDownloadingWhisper
+                                              ? 'Downloading Whisper Tiny...'
+                                              : 'Download Whisper Tiny (${WhisperSttService.instance.modelSizeLabel})',
+                                          style: const TextStyle(fontSize: 12.5),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),

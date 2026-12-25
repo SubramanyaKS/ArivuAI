@@ -27,6 +27,18 @@ class ModelSpec {
   /// Minimum recommended device RAM.
   final String recommendedRam;
 
+  /// Whether this model supports multimodal image/vision input via an mmproj file.
+  final bool supportsVision;
+
+  /// Optional multimodal projector (.gguf) filename for vision models.
+  final String? mmprojFileName;
+
+  /// Optional direct Hugging Face URL for the multimodal projector (.gguf).
+  final String? mmprojDownloadUrl;
+
+  /// Optional estimated size of the multimodal projector in bytes.
+  final int? mmprojSizeBytes;
+
   const ModelSpec({
     required this.id,
     required this.name,
@@ -37,6 +49,10 @@ class ModelSpec {
     required this.sizeBytes,
     this.sha256,
     required this.recommendedRam,
+    this.supportsVision = false,
+    this.mmprojFileName,
+    this.mmprojDownloadUrl,
+    this.mmprojSizeBytes,
   });
 
   /// Factory constructor to deserialize from JSON map.
@@ -51,6 +67,10 @@ class ModelSpec {
       sizeBytes: json['sizeBytes'] as int,
       sha256: json['sha256'] as String?,
       recommendedRam: json['recommendedRam'] as String,
+      supportsVision: json['supportsVision'] as bool? ?? false,
+      mmprojFileName: json['mmprojFileName'] as String?,
+      mmprojDownloadUrl: json['mmprojDownloadUrl'] as String?,
+      mmprojSizeBytes: json['mmprojSizeBytes'] as int?,
     );
   }
 
@@ -65,11 +85,18 @@ class ModelSpec {
         'sizeBytes': sizeBytes,
         'sha256': sha256,
         'recommendedRam': recommendedRam,
+        'supportsVision': supportsVision,
+        if (mmprojFileName != null) 'mmprojFileName': mmprojFileName,
+        if (mmprojDownloadUrl != null) 'mmprojDownloadUrl': mmprojDownloadUrl,
+        if (mmprojSizeBytes != null) 'mmprojSizeBytes': mmprojSizeBytes,
       };
+
+  /// Total combined download size in bytes (model + optional vision projector).
+  int get totalSizeBytes => sizeBytes + (mmprojSizeBytes ?? 0);
 
   /// Human-readable file size string (e.g. "634 MB", "1.0 GB").
   String get sizeFormatted {
-    final mb = sizeBytes / (1024 * 1024);
+    final mb = totalSizeBytes / (1024 * 1024);
     if (mb >= 1000) {
       return '${(mb / 1024).toStringAsFixed(1)} GB';
     }
