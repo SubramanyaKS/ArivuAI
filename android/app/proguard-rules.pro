@@ -25,3 +25,9 @@
 -dontwarn com.google.android.play.core.**
 -dontwarn java.lang.invoke.**
 -dontwarn javax.annotation.**
+
+# Optional ML Kit non-Latin text recognition scripts (we use bundled Latin OCR)
+-dontwarn com.google.mlkit.vision.text.chinese.**
+-dontwarn com.google.mlkit.vision.text.devanagari.**
+-dontwarn com.google.mlkit.vision.text.japanese.**
+-dontwarn com.google.mlkit.vision.text.korean.**
