@@ -140,22 +140,64 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
   }
 
 
-  Future<void> _initSpeech() async {
+  bool _preferOnDeviceStt = true;
+  bool _isRetryingStt = false;
+  DateTime? _listenStartedAt;
+
+  Future<bool> _ensureSpeechInitialized() async {
+    if (_speech.isAvailable) return true;
     try {
-      await _speech.initialize(
+      return await _speech.initialize(
         onError: (val) {
+          debugPrint('[VOICE_STT] onError: ${val.errorMsg} (permanent=${val.permanent})');
           if (!mounted) return;
+
+          final elapsedMs = _listenStartedAt == null
+              ? 9999
+              : DateTime.now().difference(_listenStartedAt!).inMilliseconds;
+          final msg = val.errorMsg.toLowerCase();
+          final isOfflinePackRejection = _preferOnDeviceStt &&
+              !_isRetryingStt &&
+              _userSpeech.trim().isEmpty &&
+              elapsedMs < 3500 &&
+              (msg.contains('language') ||
+                  msg.contains('network') ||
+                  msg.contains('client') ||
+                  msg.contains('unavailable'));
+
+          if (isOfflinePackRejection) {
+            debugPrint(
+              '[VOICE_STT] onDevice STT rejected (${val.errorMsg}); retrying with system default recognizer...',
+            );
+            _preferOnDeviceStt = false;
+            _isRetryingStt = true;
+            setState(() {
+              _state = AssistantState.listening;
+              _statusMessage = 'Listening to your voice...';
+            });
+            Future.delayed(const Duration(milliseconds: 300), () {
+              if (!mounted || _state != AssistantState.listening) {
+                _isRetryingStt = false;
+                return;
+              }
+              _listenWithSystemStt(onDevice: false, useExplicitLocale: false);
+            });
+            return;
+          }
+
           if (_state == AssistantState.listening) {
             setState(() {
               _state = AssistantState.idle;
-              _statusMessage = 'Mic error: ${val.errorMsg}';
+              _statusMessage = 'Mic error: ${val.errorMsg}. Tap orb to retry';
             });
           }
         },
         onStatus: (status) {
+          debugPrint('[VOICE_STT] onStatus: $status');
           if (!mounted) return;
-          if (status == 'done' || status == 'notListening') {
-            if (_state == AssistantState.listening) {
+          if (_isRetryingStt) return;
+          if (status == 'done') {
+            if (_state == AssistantState.listening && !_usingWhisperThisTurn) {
               _onSpeechDone();
             }
           }
@@ -163,7 +205,12 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
       );
     } catch (e) {
       debugPrint('Speech init failed: $e');
+      return false;
     }
+  }
+
+  Future<void> _initSpeech() async {
+    await _ensureSpeechInitialized();
   }
 
   void _toggleContinuousMode() {
@@ -234,7 +281,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
     }
 
     _usingWhisperThisTurn = false;
-    final available = await _speech.initialize();
+    final available = await _ensureSpeechInitialized();
     if (!available) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -262,12 +309,32 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
     _liveSoundLevel.value = 0.0;
     _smoothedSoundLevel = 0.0;
 
+    await _listenWithSystemStt(
+      onDevice: _preferOnDeviceStt,
+      useExplicitLocale: true,
+    );
+  }
+
+  Future<void> _listenWithSystemStt({
+    required bool onDevice,
+    required bool useExplicitLocale,
+  }) async {
+    _listenStartedAt = DateTime.now();
+    _isRetryingStt = false;
+
+    final localeId = useExplicitLocale
+        ? widget.aiService.voiceConfig.language.code.replaceAll('-', '_')
+        : null;
+
     await _speech.listen(
       listenOptions: stt.SpeechListenOptions(
-        localeId: widget.aiService.voiceConfig.language.code,
-        onDevice: true,
+        localeId: localeId,
+        listenFor: const Duration(seconds: 30),
+        pauseFor: const Duration(seconds: 4),
+        onDevice: onDevice,
         partialResults: true,
-        listenMode: stt.ListenMode.confirmation,
+        cancelOnError: false,
+        listenMode: stt.ListenMode.dictation,
       ),
       onSoundLevelChange: _updateSoundLevel,
       onResult: (result) {

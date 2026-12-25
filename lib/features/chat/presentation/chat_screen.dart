@@ -1217,23 +1217,68 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         'Please try asking again or starting a new chat.';
   }
 
+  bool _preferOnDeviceStt = true;
+  bool _isRetryingStt = false;
+  DateTime? _listenStartedAt;
+
   void _listen() async {
     if (!isListen) {
-      bool available = await _speech.initialize(
-        onStatus: (val) => log('onStatus: $val'),
-        onError: (val) => log('onError: $val'),
-      );
+      final available = _speech.isAvailable
+          ? true
+          : await _speech.initialize(
+              onStatus: (val) {
+                log('onStatus: $val');
+                if (!mounted || _isRetryingStt) return;
+                if (val == 'done') {
+                  if (isListen) {
+                    setState(() => isListen = false);
+                  }
+                }
+              },
+              onError: (val) {
+                log('onError: $val');
+                if (!mounted) return;
+                final elapsedMs = _listenStartedAt == null
+                    ? 9999
+                    : DateTime.now()
+                        .difference(_listenStartedAt!)
+                        .inMilliseconds;
+                final msg = val.errorMsg.toLowerCase();
+                final isOfflinePackRejection = _preferOnDeviceStt &&
+                    !_isRetryingStt &&
+                    elapsedMs < 3500 &&
+                    (msg.contains('language') ||
+                        msg.contains('network') ||
+                        msg.contains('client') ||
+                        msg.contains('unavailable'));
+
+                if (isOfflinePackRejection) {
+                  _preferOnDeviceStt = false;
+                  _isRetryingStt = true;
+                  setState(() => isListen = true);
+                  Future.delayed(const Duration(milliseconds: 300), () {
+                    if (!mounted || !isListen) {
+                      _isRetryingStt = false;
+                      return;
+                    }
+                    _startChatSpeechListen(
+                      onDevice: false,
+                      useExplicitLocale: false,
+                    );
+                  });
+                  return;
+                }
+
+                setState(() => isListen = false);
+              },
+            );
       debugPrint('Speech recognition available: $available');
       if (available) {
+        if (!mounted) return;
         setState(() => isListen = true);
-        _speech.listen(
-          listenOptions: stt.SpeechListenOptions(
-            onDevice: true,
-            partialResults: true,
-          ),
-          onResult: (val) => setState(() {
-            _controller.text = val.recognizedWords;
-          }),
+        await _startChatSpeechListen(
+          onDevice: _preferOnDeviceStt,
+          useExplicitLocale: true,
         );
       } else {
         if (!mounted) return;
@@ -1247,9 +1292,42 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         );
       }
     } else {
+      _isRetryingStt = false;
       setState(() => isListen = false);
-      _speech.stop();
+      await _speech.stop();
     }
+  }
+
+  Future<void> _startChatSpeechListen({
+    required bool onDevice,
+    required bool useExplicitLocale,
+  }) async {
+    _listenStartedAt = DateTime.now();
+    _isRetryingStt = false;
+    final localeId = useExplicitLocale
+        ? widget.aiService.voiceConfig.language.code.replaceAll('-', '_')
+        : null;
+
+    await _speech.listen(
+      listenOptions: stt.SpeechListenOptions(
+        localeId: localeId,
+        listenFor: const Duration(seconds: 30),
+        pauseFor: const Duration(seconds: 4),
+        onDevice: onDevice,
+        partialResults: true,
+        cancelOnError: false,
+        listenMode: stt.ListenMode.dictation,
+      ),
+      onResult: (val) {
+        if (!mounted) return;
+        setState(() {
+          _controller.text = val.recognizedWords;
+        });
+        if (val.finalResult) {
+          setState(() => isListen = false);
+        }
+      },
+    );
   }
 
   Future<void> _speak(String content) async {
