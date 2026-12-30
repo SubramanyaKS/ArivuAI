@@ -1,0 +1,96 @@
+name: Bug Report
+description: Report a crash, inference issue, UI glitch, or unexpected behavior in Arivu AI
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **Arivu AI (ಅರಿವು AI)**!
+        Please fill out the details below so we can reproduce and fix the issue quickly.
+        > **Security Note:** If this is a security vulnerability or unintended network leak, please report it privately via **Security → Report a vulnerability** instead of opening a public issue.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear and concise description of the bug.
+      placeholder: Describe what went wrong...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      description: Which part of Arivu AI is impacted?
+      options:
+        - AI Chat & Streaming
+        - Voice Assistant (System STT / TTS)
+        - Offline Whisper STT
+        - Document Intelligence (PDF / OCR / RAG)
+        - On-Device Vision / Photo Chat
+        - Model Download / Management / GPU Offload
+        - Device Tools (Alarms, Reminders, Torch, Battery, Calculator, Launcher)
+        - Personal Memory & Multilingual
+        - Settings / Benchmarks / Theme
+        - Android Build / Installation
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: App Version
+      description: Check Settings or pubspec.yaml (e.g., 2.0.0+4).
+      placeholder: "2.0.0+4"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Device, RAM & Android Version
+      description: Model name, RAM, and Android OS version (e.g., Pixel 7 / 8GB RAM / Android 14).
+      placeholder: "Device model / RAM / Android version"
+    validations:
+      required: true
+
+  - type: input
+    id: model
+    attributes:
+      label: Active GGUF Model & Backend
+      description: Which model and backend were active? (e.g., Qwen3 0.6B Q8_0 on CPU, or SmolVLM 500M Vision on GPU)
+      placeholder: "e.g., Qwen3 0.6B Q8_0 (CPU, 2048 ctx)"
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Exact steps to trigger the bug.
+      placeholder: |
+        1. Open ...
+        2. Tap on ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs / Screenshots
+      description: Paste `flutter run` / `adb logcat` logs or drag-and-drop screenshots. Please remove any personal data before posting.
+      render: shell
+    validations:
+      required: false

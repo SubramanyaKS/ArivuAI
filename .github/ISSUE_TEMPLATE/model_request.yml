@@ -1,0 +1,62 @@
+name: Model Catalog Request
+description: Propose a new ungated GGUF language or vision model for assets/models/model_catalog.json
+title: "[Model]: "
+labels: ["model-catalog", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Suggest a new quantized GGUF model for **Arivu AI's** on-device catalog (`assets/models/model_catalog.json`).
+        **Requirements:** Models must be **100% ungated** (direct anonymous Hugging Face download with no Terms & Conditions wall or HF token) and practical for mobile RAM (typically `< 1.5 GB`).
+
+  - type: input
+    id: model_name
+    attributes:
+      label: Model Name & Quantization
+      placeholder: "e.g., Qwen3 1.7B Instruct (Q4_K_M)"
+    validations:
+      required: true
+
+  - type: input
+    id: hf_url
+    attributes:
+      label: Direct Hugging Face GGUF Download URL
+      description: Link to the exact `.gguf` file (and `mmproj` file if it is a Vision model).
+      placeholder: "https://huggingface.co/.../resolve/main/model-q4_k_m.gguf"
+    validations:
+      required: true
+
+  - type: input
+    id: license
+    attributes:
+      label: License
+      description: Must be an open, ungated license (e.g., Apache 2.0, MIT).
+      placeholder: "Apache 2.0"
+    validations:
+      required: true
+
+  - type: input
+    id: size_ram
+    attributes:
+      label: File Size & Recommended RAM
+      placeholder: "e.g., ~950 MB, 4GB+ RAM"
+    validations:
+      required: true
+
+  - type: textarea
+    id: rationale
+    attributes:
+      label: Why should this model be added?
+      description: Highlight strengths (speed, coding, multilingual, vision, reasoning) and any benchmark numbers if tested.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Catalog Eligibility Checklist
+      options:
+        - label: Verified direct anonymous download (no Hugging Face login or Terms acceptance required).
+          required: true
+        - label: File size is mobile-friendly (under ~1.5 GB) and runs on llama.cpp / llamadart.
+          required: true
