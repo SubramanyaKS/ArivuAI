@@ -159,7 +159,7 @@ The inference service uses `llamadart` for model loading and streamed generation
 
 ## Contributing
 
-Contributions are welcome! Please read our [Contributing Guidelines](CONTRIBUTING.md) for details on code style, testing requirements, and step-by-step instructions on implementing new offline device tools and models.
+Contributions are welcome! Please read our [Contributing Guidelines](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md) for details on community standards, code style, testing requirements, and step-by-step instructions on implementing new offline device tools and models.
 
 ## Security & Privacy Policy
 

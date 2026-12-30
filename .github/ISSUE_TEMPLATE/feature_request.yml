@@ -1,0 +1,62 @@
+name: Feature Request
+description: Suggest a new offline feature, device tool, or UX improvement for Arivu AI
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make **Arivu AI (ಅರಿವು AI)** even better?
+        Remember that Arivu AI is **100% on-device and zero-cloud** — all proposed features should work offline after initial asset/model setup.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What problem does this solve, or what workflow would it improve?
+      placeholder: "I'm always frustrated when... / I would love to be able to..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this feature working in the app.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Feature Category
+      options:
+        - Chat & Personas
+        - Voice Assistant / Offline STT / TTS
+        - Document Intelligence / OCR / RAG
+        - On-Device Vision / Multimodal
+        - New Offline Device Tool (PocketTool)
+        - Performance / GPU / Memory Optimization
+        - UI / UX / Accessibility
+        - Documentation / Benchmarks
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Have you considered any alternative approaches or workarounds?
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: offline_check
+    attributes:
+      label: Privacy & Offline Alignment
+      options:
+        - label: This feature can operate 100% offline on-device without sending user data to external cloud APIs.
+          required: true
+        - label: I have checked `docs/NEXT_PHASE_ROADMAP.md` and existing issues to avoid duplicates.
+          required: false

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private Report)
+    url: https://github.com/SubramanyaKS/ArivuAI/security/advisories/new
+    about: Report a security issue or unintended network leak privately (see SECURITY.md).
+  - name: Developer Documentation & Architecture
+    url: https://github.com/SubramanyaKS/ArivuAI/blob/main/docs/README.md
+    about: Read the architecture guide, runtime flows, and contributor setup instructions.
+  - name: On-Device Model Benchmarks
+    url: https://github.com/SubramanyaKS/ArivuAI/blob/main/docs/BENCHMARKS.md
+    about: View or compare real-world mobile tokens/sec and TTFT performance metrics.
